@@ -1,0 +1,6 @@
+{
+  "name": "SensiPro",
+  "description": "Hardware diagnostics, gaming readiness scoring, and Free Fire / Free Fire MAX sensitivity recommender and calibrator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

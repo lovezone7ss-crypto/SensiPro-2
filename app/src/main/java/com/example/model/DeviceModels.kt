@@ -1,0 +1,154 @@
+package com.example.model
+
+import com.example.engine.ChipsetInfo
+import com.example.engine.GameProfile
+import com.example.engine.GpuEstimate
+import java.util.Locale
+
+/** Locale-safe formatting (avoids Bengali/Arabic digits in numbers shown next to units). */
+fun fmt(format: String, vararg args: Any?): String = String.format(Locale.US, format, *args)
+
+/** Where a value came from. Never mix these up in the UI. */
+enum class Status(val label: String) {
+    AVAILABLE("সরাসরি পাওয়া গেছে"),
+    MEASURED("লাইভ মাপা"),
+    ESTIMATED("আনুমানিক"),
+    NOT_AVAILABLE("পাওয়া যায়নি"),
+    RESTRICTED("Android ব্লক করেছে"),
+    NOT_SUPPORTED("এই ফোনে সাপোর্ট নেই")
+}
+
+enum class Severity { GOOD, WARNING, CRITICAL, UNKNOWN }
+
+/** A value that may be missing, together with the reason/source. Missing is null, never a fake 0. */
+data class Reading<out T>(val value: T?, val status: Status, val note: String? = null) {
+    companion object {
+        fun <T> available(v: T, note: String? = null) = Reading(v, Status.AVAILABLE, note)
+        fun <T> measured(v: T, note: String? = null) = Reading(v, Status.MEASURED, note)
+        fun <T> estimated(v: T, note: String? = null) = Reading(v, Status.ESTIMATED, note)
+        fun <T> missing(note: String? = null): Reading<T> = Reading(null, Status.NOT_AVAILABLE, note)
+        fun <T> restricted(note: String? = null): Reading<T> = Reading(null, Status.RESTRICTED, note)
+        fun <T> unsupported(note: String? = null): Reading<T> = Reading(null, Status.NOT_SUPPORTED, note)
+    }
+}
+
+enum class PressureLevel(val label: String) {
+    NORMAL("স্বাভাবিক"),
+    ELEVATED("বাড়ছে"),
+    HIGH("বেশি"),
+    CRITICAL("ক্রিটিক্যাল")
+}
+
+enum class DensityState { UNKNOWN, MATCHES_DEFAULT, DIFFERS_FROM_DEFAULT }
+
+// ---------------- static hardware ----------------
+data class CpuCluster(val name: String, val count: Int)
+
+data class CpuHardware(
+    val socManufacturer: Reading<String>,
+    val socModel: Reading<String>,
+    val chipset: ChipsetInfo,
+    val hardwareName: Reading<String>,
+    val primaryAbi: String,
+    val supportedAbis: List<String>,
+    val is64Bit: Boolean,
+    val availableCores: Int,
+    val totalCores: Reading<Int>,
+    val clusters: Reading<List<CpuCluster>>,
+    val minFreqMhz: Reading<Int>,
+    val maxFreqMhz: Reading<Int>
+)
+
+data class GpuHardware(
+    val vendor: Reading<String>,
+    val renderer: Reading<String>,
+    val glVersion: Reading<String>,
+    val glEsDeclared: Reading<String>,
+    val vulkan: Reading<String>,
+    val maxTextureSize: Reading<Int>,
+    val extensionCount: Reading<Int>,
+    val capabilities: List<String>,
+    val estimate: GpuEstimate?
+)
+
+data class TouchDevice(
+    val name: String,
+    val xMax: Float?,
+    val yMax: Float?,
+    val hasPressure: Boolean,
+    val hasSize: Boolean
+)
+
+data class TouchHardware(
+    val hasTouchscreen: Boolean,
+    val multitouch: Reading<String>,
+    val devices: List<TouchDevice>,
+    val samplingRateHz: Reading<Int>
+)
+
+data class HardwareInfo(
+    val manufacturer: String,
+    val model: String,
+    val androidVersion: String,
+    val sdkInt: Int,
+    val securityPatch: Reading<String>,
+    val cpu: CpuHardware,
+    val gpu: GpuHardware,
+    val touch: TouchHardware
+)
+
+// ---------------- live / changeable ----------------
+data class RamInfo(
+    val totalMb: Long,
+    val availMb: Long,
+    val usedMb: Long,
+    val usedPercent: Int,
+    val lowMemory: Boolean,
+    val thresholdMb: Long,
+    val isLowRamDevice: Boolean,
+    val pressure: Reading<PressureLevel>
+)
+
+data class DisplayInfo(
+    val densityDpi: Int,
+    val factoryDensity: Reading<Int>,
+    val densityOverride: Reading<String>,
+    val densityState: DensityState,
+    val xdpi: Float,
+    val ydpi: Float,
+    val widthPx: Int,
+    val heightPx: Int,
+    val inches: Reading<Double>,
+    val refreshHz: Float,
+    val currentMode: String?,
+    val supportedModes: List<String>,
+    val resolutionScale: Reading<String>,
+    val fontScale: Float,
+    val smallestWidthDp: Int
+)
+
+data class BatteryInfo(
+    val percent: Reading<Int>,
+    val tempC: Reading<Float>,
+    val health: String,
+    val charging: Boolean?,
+    val cycles: Reading<Int>
+)
+
+data class ThermalInfo(val status: Int, val label: String, val headroom: Reading<Float>)
+
+data class PowerInfo(val powerSave: Reading<Boolean>, val sustainedPerf: Reading<Boolean>)
+
+data class GameInstall(val profile: GameProfile, val installed: Boolean, val version: String?)
+
+data class LiveInfo(
+    val ram: RamInfo,
+    val display: DisplayInfo,
+    val battery: BatteryInfo,
+    val thermal: ThermalInfo,
+    val power: PowerInfo,
+    val freeStorageGb: Reading<Double>,
+    val cpuCurFreqMhz: Reading<Int>,
+    val cpuLoadPercent: Reading<Int>,
+    val games: List<GameInstall>
+)
