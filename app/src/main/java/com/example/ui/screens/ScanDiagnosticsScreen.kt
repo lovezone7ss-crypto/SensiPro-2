@@ -53,6 +53,7 @@ import com.example.ui.components.AnimatedRadarScanner
 import com.example.ui.components.BatteryRamStoragePanel
 import com.example.ui.components.FrameProbeBanner
 import com.example.ui.components.NetworkMonitorCard
+import com.example.ui.components.RecommendedDpiCard
 import com.example.ui.components.ScoreBarRow
 import com.example.ui.components.TelemetryCard
 import com.example.ui.components.TelemetryRow
@@ -305,6 +306,17 @@ fun ScanDiagnosticsScreen(
                     val csName = hw.cpu.chipset.marketingName ?: hw.cpu.chipset.rawCode ?: "Unavailable"
                     TelemetryRow("Processor", csName, if (hw.cpu.chipset.marketingName != null) Status.ESTIMATED else Status.AVAILABLE)
                     TelemetryRow("Available Memory", "${lv.ram.availMb} MB / ${lv.ram.totalMb} MB", Status.MEASURED)
+                }
+            }
+
+            state.live?.display?.let { d ->
+                item {
+                    RecommendedDpiCard(
+                        currentDpi = d.densityDpi,
+                        widthPx = d.widthPx,
+                        heightPx = d.heightPx,
+                        refreshHz = d.refreshHz
+                    )
                 }
             }
 

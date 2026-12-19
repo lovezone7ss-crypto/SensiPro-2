@@ -78,8 +78,7 @@ fun RecommendedDpiCard(
                     color = CyberMint
                 )
                 Text(
-                    text = "Settings → Developer Options → Smallest width → set to ${swDp}dp (current ~${RecommendedDpi.smallestWidthDp(currentDpi, widthPx, heightPx)}dp). " +
-                        "Developer Options may need to be enabled first (tap Build Number 7 times in About Phone).",
+                    text = "Settings → Developer Options → Smallest width → set to ${swDp}dp (current ~${RecommendedDpi.smallestWidthDp(currentDpi, widthPx, heightPx)}dp). Developer Options may need to be enabled first (tap Build Number 7 times).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -104,12 +103,11 @@ private fun DpiStat(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(2.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,
             fontFamily = JetBrainsMonoFontFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = if (highlight) FontWeight.Bold else FontWeight.Normal,
             color = if (highlight) CyberMint else MaterialTheme.colorScheme.onSurface
         )
     }
