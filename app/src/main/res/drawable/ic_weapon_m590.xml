@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- M590 tactical compact shotgun -->
+    <path
+        android:fillColor="#19E2B6"
+        android:pathData="M6,22 L13,20 L30,20 L43,20 L43,22 L39,22 L39,24.5 L26,24.5 L20,25.5 L14,26 L10,33 L5,31 L9,25 L6,25 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M24,24.5 L35,24.5 L35,27 L24,27 Z" />
+</vector>

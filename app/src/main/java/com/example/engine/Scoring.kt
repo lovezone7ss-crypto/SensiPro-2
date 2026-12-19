@@ -65,15 +65,15 @@ object Scoring {
             "CPU Performance",
             i.benchmarkCpuScore,
             Status.MEASURED,
-            "সিঙ্গেল + মাল্টি-থ্রেড বেঞ্চমার্ক। থ্রেশহোল্ড প্রোভিশনাল — আসল ডিভাইস টেস্টে এখনও ক্যালিব্রেট হয়নি।"
+            "Single + multi-thread integer benchmark measured on this device."
         )
         i.chipsetTierScore != null -> card(
             "CPU Performance",
             i.chipsetTierScore,
             Status.ESTIMATED,
-            "চিপসেটের নাম/কোড দেখে আনুমানিক। বেঞ্চমার্ক চালালে মাপা স্কোর আসবে।"
+            "Estimated from SoC chipset lookup. Run Full Scan for measured CPU benchmark."
         )
-        else -> none("CPU Performance", "চিপসেট চেনা যায়নি এবং বেঞ্চমার্ক চালানো হয়নি।")
+        else -> none("CPU Performance", "Chipset unrecognized and CPU benchmark has not run yet.")
     }
 
     fun gpu(i: ScoreInputs): ScoreCard =
@@ -81,11 +81,11 @@ object Scoring {
             "GPU Performance",
             i.gpuEstimateScore,
             Status.ESTIMATED,
-            "GPU মডেলের নাম দেখে আনুমানিক ক্লাস। গেম চলার সময়ের GPU পারফরম্যান্স মাপা হয়নি (Android অ্যাপকে GPU লোড দেয় না)।"
-        ) else none("GPU Performance", "GPU মডেল পড়া যায়নি বা চেনা যায়নি — স্কোর দেওয়া হয়নি।")
+            "Estimated from OpenGL ES renderer class. Real-time GPU utilization is restricted by Android."
+        ) else none("GPU Performance", "GPU renderer unrecognized or unavailable — no score fabricated.")
 
     fun ram(i: ScoreInputs): ScoreCard {
-        if (i.totalRamMb <= 0) return none("RAM Condition", "RAM তথ্য পাওয়া যায়নি।")
+        if (i.totalRamMb <= 0) return none("RAM Condition", "RAM telemetry unavailable.")
         val gb = i.totalRamMb / 1024.0
         val capacity = when {
             gb < 2.5 -> 25
@@ -106,11 +106,11 @@ object Scoring {
         }
         var s = (0.6 * capacity + 0.4 * avail).roundToInt()
         if (i.lowMemory) s = s.coerceAtMost(35)
-        return card("RAM Condition", s, Status.MEASURED, "মোট RAM (৬০%) + এই মুহূর্তে ফাঁকা RAM (৪০%)।")
+        return card("RAM Condition", s, Status.MEASURED, "Total RAM capacity (60%) + current free memory (40%).")
     }
 
     fun display(i: ScoreInputs): ScoreCard {
-        if (i.refreshHz <= 0f) return none("Display Capability", "রিফ্রেশ রেট পড়া যায়নি।")
+        if (i.refreshHz <= 0f) return none("Display Capability", "Refresh rate could not be read.")
         val base = when {
             i.refreshHz >= 143f -> 92
             i.refreshHz >= 119f -> 88
@@ -127,7 +127,7 @@ object Scoring {
             "Display Capability",
             base + adj,
             Status.AVAILABLE,
-            "রিফ্রেশ রেট ও রেজোলিউশন। গেম নিজে এই রেট ব্যবহার করবে কি না তা আলাদা বিষয়।"
+            "Panel refresh rate & pixel density. In-game FPS cap still depends on Free Fire settings."
         )
     }
 
@@ -153,10 +153,10 @@ object Scoring {
         return when {
             fromStatus != null -> {
                 val s = if (fromTemp != null) minOf(fromStatus, fromTemp) else fromStatus
-                card("Thermal Condition", s, Status.MEASURED, "Android থার্মাল স্ট্যাটাস ও ব্যাটারি তাপমাত্রার খারাপটা ধরা হয়েছে।")
+                card("Thermal Condition", s, Status.MEASURED, "Worst of Android PowerManager thermal status and battery temperature.")
             }
-            fromTemp != null -> card("Thermal Condition", fromTemp, Status.ESTIMATED, "থার্মাল API নেই; শুধু ব্যাটারি তাপমাত্রা থেকে আনুমানিক।")
-            else -> none("Thermal Condition", "থার্মাল ও তাপমাত্রা কোনোটাই পড়া যায়নি।")
+            fromTemp != null -> card("Thermal Condition", fromTemp, Status.ESTIMATED, "Estimated from battery sensor (Android 10+ thermal API unavailable).")
+            else -> none("Thermal Condition", "Thermal status and battery temperature unavailable.")
         }
     }
 
@@ -170,7 +170,7 @@ object Scoring {
         val have = weighted.filter { it.first.score != null }
         val missing = weighted.size - have.size
         val overall: ScoreCard = if (have.size < 3) {
-            none("Overall Gaming Readiness", "অন্তত ৩টি ক্ষেত্রের ডেটা না থাকলে সামগ্রিক স্কোর দেওয়া হয় না।")
+            none("Overall Gaming Readiness", "At least 3 measured/available hardware metrics are required before scoring.")
         } else {
             var raw = have.sumOf { (it.first.score ?: 0) * it.second } / have.sumOf { it.second }
             if (i.powerSave == true) raw -= 8
@@ -178,8 +178,7 @@ object Scoring {
             if (j != null) raw -= if (j >= 20) 6 else if (j >= 10) 3 else 0
             val cap = if (missing > 0) CAP_PARTIAL else CAP_FULL
             val estimated = have.count { it.first.status == Status.ESTIMATED }
-            val basis = "${have.size}/5 ক্ষেত্রের ডেটা ব্যবহার হয়েছে, এর মধ্যে ${estimated}টি আনুমানিক। " +
-                "এটা গেমের আসল FPS নয়। সর্বোচ্চ সীমা $cap।"
+            val basis = "${have.size}/5 subsystems evaluated ($estimated estimated). Hardware readiness score — not true in-game FPS (cap $cap)."
             val status = if (estimated > 0) Status.ESTIMATED else Status.MEASURED
             val s = raw.roundToInt().coerceIn(0, cap)
             ScoreCard("Overall Gaming Readiness", s, status, severityOf(s), basis)
@@ -189,18 +188,18 @@ object Scoring {
 
     fun advice(i: ScoreInputs): List<Advice> {
         val out = mutableListOf<Advice>()
-        if (i.lowMemory) out += Advice(Severity.CRITICAL, "RAM এখন কম — ব্যাকগ্রাউন্ড অ্যাপ বন্ধ করে খেল।")
-        if (i.thermalStatus >= 3) out += Advice(Severity.CRITICAL, "ফোন থ্রটলিং করার মতো গরম — ঠান্ডা হলে আবার স্ক্যান কর।")
-        else if (i.thermalStatus == 2) out += Advice(Severity.WARNING, "ফোন মোটামুটি গরম, কিছুক্ষণ পর পারফরম্যান্স কমতে পারে।")
+        if (i.lowMemory) out += Advice(Severity.CRITICAL, "Low memory flagged — close background apps before launching Free Fire.")
+        if (i.thermalStatus >= 3) out += Advice(Severity.CRITICAL, "Thermal throttling active — let your device cool before gaming.")
+        else if (i.thermalStatus == 2) out += Advice(Severity.WARNING, "Moderate device warmth — sustained matches may throttle clocks.")
         val t = i.batteryTempC
-        if (t != null && t >= 42f) out += Advice(Severity.WARNING, "ব্যাটারি ${fmt("%.1f", t)}°C — চার্জে দিয়ে খেলা এড়াও।")
-        if (i.powerSave == true) out += Advice(Severity.WARNING, "ব্যাটারি সেভার চালু — CPU/রিফ্রেশ রেট সীমিত হতে পারে, বন্ধ করে দেখ।")
+        if (t != null && t >= 42f) out += Advice(Severity.WARNING, "Battery at ${fmt("%.1f", t)}°C — avoid playing while charging.")
+        if (i.powerSave == true) out += Advice(Severity.WARNING, "Battery Saver is ON — CPU clocks and 90/120Hz refresh rate may be capped.")
         val j = i.jankPercent
         if (j != null && j >= 10) out += Advice(
             Severity.WARNING,
-            "ফ্রেম টেস্টে অস্থিরতা ধরা পড়েছে (${fmt("%.0f", j)}% ফ্রেম ধীর) — এই অবস্থায় সেন্সি কম-বেশি অনুভূত হতে পারে।"
+            "Frame probe detected ${fmt("%.0f", j)}% slow frames — drag consistency may fluctuate under load."
         )
-        if (out.isEmpty()) out += Advice(Severity.GOOD, "এই মুহূর্তে কোনো বড় সমস্যা ধরা পড়েনি।")
+        if (out.isEmpty()) out += Advice(Severity.GOOD, "System telemetry looks clean with no active thermal or RAM bottlenecks.")
         return out
     }
 }

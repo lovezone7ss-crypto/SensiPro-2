@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- M1887 lever-action shotgun -->
+    <path
+        android:fillColor="#19E2B6"
+        android:pathData="M5,29 L11,22 L20,20 L43,20 L43,22.5 L24,22.5 L22,25 L16,26 L11,32 L5,32 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M15,25 L22,25 L21,29.5 L14,29.5 Z" />
+    <path
+        android:fillColor="#0A0E14"
+        android:pathData="M16.5,26.2 L20,26.2 L19.5,28.2 L16,28.2 Z" />
+</vector>

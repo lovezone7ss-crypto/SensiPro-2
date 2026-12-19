@@ -1,0 +1,234 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSensiValue(v) {
+      return v is int && v >= 0 && v <= 200;
+    }
+
+    function isValidStyle(s) {
+      return s in ['AGGRESSIVE_DRAG', 'BALANCED', 'PRECISION_CONTROL', 'CUSTOM_TUNED'];
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.userId == userId &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.preferredGameId in ['ff', 'ffmax'] &&
+        (!('lastBackupDeviceId' in data) || (data.lastBackupDeviceId is string && data.lastBackupDeviceId.size() <= 128));
+    }
+
+    function isValidDeviceProfile(data, userId, deviceId) {
+      return data.userId == userId &&
+        data.deviceProfileId == deviceId &&
+        data.manufacturer is string && data.manufacturer.size() >= 1 && data.manufacturer.size() <= 80 &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 100 &&
+        data.widthPx is int && data.widthPx >= 100 && data.widthPx <= 10000 &&
+        data.heightPx is int && data.heightPx >= 100 && data.heightPx <= 10000 &&
+        data.densityDpi is int && data.densityDpi >= 50 && data.densityDpi <= 1200 &&
+        data.smallestWidthDp is int && data.smallestWidthDp >= 100 && data.smallestWidthDp <= 2000 &&
+        data.refreshHz is number && data.refreshHz > 0 && data.refreshHz <= 500 &&
+        isValidStyle(data.selectedStyle) &&
+        (!('selectedProfileName' in data) || (data.selectedProfileName is string && data.selectedProfileName.size() <= 40)) &&
+        data.feedbackOffsets is string && data.feedbackOffsets.size() <= 200 &&
+        data.clientVersion is int && data.clientVersion >= 1 &&
+        data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0;
+    }
+
+    function isValidSavedProfile(data, userId, deviceId) {
+      return data.userId == userId &&
+        data.deviceProfileId == deviceId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.styleName is string && data.styleName.size() >= 1 && data.styleName.size() <= 40 &&
+        isValidSensiValue(data.general) &&
+        isValidSensiValue(data.redDot) &&
+        isValidSensiValue(data.scope2x) &&
+        isValidSensiValue(data.scope4x) &&
+        isValidSensiValue(data.sniperScope) &&
+        isValidSensiValue(data.freeLook) &&
+        data.clientVersion is int && data.clientVersion >= 1 &&
+        data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0 &&
+        data.deleted is bool;
+    }
+
+    function isValidHistoryEntry(data, userId, deviceId) {
+      return data.userId == userId &&
+        data.deviceProfileId == deviceId &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 40 &&
+        data.dpi is int && data.dpi >= 50 && data.dpi <= 1200 &&
+        data.smallestWidthDp is int && data.smallestWidthDp >= 100 && data.smallestWidthDp <= 2000 &&
+        data.refreshHz is number && data.refreshHz > 0 && data.refreshHz <= 500 &&
+        data.styleName is string && data.styleName.size() >= 1 && data.styleName.size() <= 40 &&
+        isValidSensiValue(data.general) &&
+        isValidSensiValue(data.redDot) &&
+        isValidSensiValue(data.scope2x) &&
+        isValidSensiValue(data.scope4x) &&
+        isValidSensiValue(data.sniperScope) &&
+        isValidSensiValue(data.freeLook) &&
+        data.clientVersion is int && data.clientVersion >= 1 &&
+        data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0 &&
+        data.deleted is bool;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'email', 'displayName', 'preferredGameId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'displayName', 'preferredGameId', 'lastBackupDeviceId', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidUserAccount(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'preferredGameId', 'lastBackupDeviceId', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /devices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(deviceId) &&
+          incoming().keys().hasAll([
+            'userId', 'deviceProfileId', 'manufacturer', 'model',
+            'widthPx', 'heightPx', 'densityDpi', 'smallestWidthDp',
+            'refreshHz', 'selectedStyle', 'feedbackOffsets',
+            'clientVersion', 'clientUpdatedAtMs', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'deviceProfileId', 'manufacturer', 'model',
+            'widthPx', 'heightPx', 'densityDpi', 'smallestWidthDp',
+            'refreshHz', 'selectedStyle', 'selectedProfileName', 'feedbackOffsets',
+            'clientVersion', 'clientUpdatedAtMs', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidDeviceProfile(incoming(), userId, deviceId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(deviceId) &&
+          incoming().userId == existing().userId &&
+          incoming().deviceProfileId == existing().deviceProfileId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidDeviceProfile(incoming(), userId, deviceId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'manufacturer', 'model', 'widthPx', 'heightPx', 'densityDpi',
+            'smallestWidthDp', 'refreshHz', 'selectedStyle', 'selectedProfileName',
+            'feedbackOffsets', 'clientVersion', 'clientUpdatedAtMs', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+
+        match /profiles/{profileId} {
+          allow get: if isOwner(userId) && isValidId(deviceId) && isValidId(profileId);
+          allow list: if isOwner(userId) && isValidId(deviceId);
+
+          allow create: if isOwner(userId) &&
+            isValidId(deviceId) &&
+            isValidId(profileId) &&
+            incoming().keys().hasAll([
+              'userId', 'deviceProfileId', 'name', 'styleName',
+              'general', 'redDot', 'scope2x', 'scope4x', 'sniperScope', 'freeLook',
+              'clientVersion', 'clientUpdatedAtMs', 'deleted', 'createdAt', 'updatedAt'
+            ]) &&
+            incoming().keys().hasOnly([
+              'userId', 'deviceProfileId', 'name', 'styleName',
+              'general', 'redDot', 'scope2x', 'scope4x', 'sniperScope', 'freeLook',
+              'clientVersion', 'clientUpdatedAtMs', 'deleted', 'createdAt', 'updatedAt'
+            ]) &&
+            incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+            incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+            isValidSavedProfile(incoming(), userId, deviceId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(deviceId) &&
+            isValidId(profileId) &&
+            incoming().userId == existing().userId &&
+            incoming().deviceProfileId == existing().deviceProfileId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+            isValidSavedProfile(incoming(), userId, deviceId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'styleName', 'general', 'redDot', 'scope2x',
+              'scope4x', 'sniperScope', 'freeLook', 'clientVersion',
+              'clientUpdatedAtMs', 'deleted', 'updatedAt'
+            ]);
+
+          allow delete: if isOwner(userId) && isValidId(deviceId) && isValidId(profileId);
+        }
+
+        match /history/{historyId} {
+          allow get: if isOwner(userId) && isValidId(deviceId) && isValidId(historyId);
+          allow list: if isOwner(userId) && isValidId(deviceId);
+
+          allow create: if isOwner(userId) &&
+            isValidId(deviceId) &&
+            isValidId(historyId) &&
+            incoming().keys().hasAll([
+              'userId', 'deviceProfileId', 'reason', 'dpi', 'smallestWidthDp',
+              'refreshHz', 'styleName', 'general', 'redDot', 'scope2x', 'scope4x',
+              'sniperScope', 'freeLook', 'clientVersion', 'clientUpdatedAtMs',
+              'deleted', 'createdAt', 'updatedAt'
+            ]) &&
+            incoming().keys().hasOnly([
+              'userId', 'deviceProfileId', 'reason', 'dpi', 'smallestWidthDp',
+              'refreshHz', 'styleName', 'general', 'redDot', 'scope2x', 'scope4x',
+              'sniperScope', 'freeLook', 'clientVersion', 'clientUpdatedAtMs',
+              'deleted', 'createdAt', 'updatedAt'
+            ]) &&
+            incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+            incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+            isValidHistoryEntry(incoming(), userId, deviceId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(deviceId) &&
+            isValidId(historyId) &&
+            incoming().userId == existing().userId &&
+            incoming().deviceProfileId == existing().deviceProfileId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+            isValidHistoryEntry(incoming(), userId, deviceId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'deleted', 'clientVersion', 'clientUpdatedAtMs', 'updatedAt'
+            ]);
+
+          allow delete: if isOwner(userId) && isValidId(deviceId) && isValidId(historyId);
+        }
+      }
+    }
+  }
+}

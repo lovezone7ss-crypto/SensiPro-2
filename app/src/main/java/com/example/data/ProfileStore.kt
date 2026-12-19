@@ -5,72 +5,66 @@ import com.example.engine.DpiSnapshot
 import com.example.engine.GameProfile
 import com.example.engine.GameProfiles
 import com.example.engine.PlayStyle
-import com.example.engine.Scope
-import com.example.engine.SensiSet
+import com.example.engine.WeaponPresets
 
-/** SharedPreferences wrapper: selected style/game, feedback offsets, custom profiles, DPI baseline. */
+/**
+ * Local preference store scoped cleanly for active preset, game edition,
+ * multi-weapon selection (1..9 weapons), and DPI baseline.
+ * Zero manual sensitivity draft/offset editing preferences remain.
+ */
 class ProfileStore(context: Context) {
     private val p = context.applicationContext.getSharedPreferences("sensipro_prefs", Context.MODE_PRIVATE)
 
-    fun style(): PlayStyle =
-        PlayStyle.values().firstOrNull { it.name == p.getString("style", null) } ?: PlayStyle.BALANCED
+    private fun scopedKey(userId: String?, base: String): String =
+        if (userId.isNullOrBlank()) base else "${userId}_$base"
 
-    fun setStyle(s: PlayStyle) = p.edit().putString("style", s.name).apply()
-
-    fun game(): GameProfile = GameProfiles.byId(p.getString("game", null))
-
-    fun setGame(g: GameProfile) = p.edit().putString("game", g.id).apply()
-
-    fun offsets(style: PlayStyle): Map<Scope, Int> =
-        Scope.values().associateWith { p.getInt("fb_${style.name}_${it.name}", 0) }
-
-    fun setOffset(style: PlayStyle, scope: Scope, v: Int) =
-        p.edit().putInt("fb_${style.name}_${scope.name}", v).apply()
-
-    fun resetOffsets(style: PlayStyle) {
-        val e = p.edit()
-        Scope.values().forEach { e.remove("fb_${style.name}_${it.name}") }
-        e.apply()
+    fun style(userId: String? = null): PlayStyle {
+        val raw = p.getString(scopedKey(userId, "style"), null)
+            ?: p.getString("style", null)
+        return PlayStyle.values().firstOrNull { it.name == raw } ?: PlayStyle.BALANCED
     }
 
-    private fun clean(name: String) = name.replace(Regex("[=\\n|]"), "_").trim().take(24)
+    fun setStyle(s: PlayStyle, userId: String? = null) {
+        p.edit().putString(scopedKey(userId, "style"), s.name).apply()
+    }
 
-    fun profiles(): Map<String, SensiSet> {
-        val raw = p.getString("profiles", "") ?: ""
-        val out = LinkedHashMap<String, SensiSet>()
-        for (line in raw.split('\n')) {
-            val i = line.indexOf('=')
-            if (i <= 0) continue
-            SensiSet.decode(line.substring(i + 1))?.let { out[line.substring(0, i)] = it }
+    fun game(userId: String? = null): GameProfile {
+        val raw = p.getString(scopedKey(userId, "game"), null) ?: p.getString("game", null)
+        return GameProfiles.byId(raw)
+    }
+
+    fun setGame(g: GameProfile, userId: String? = null) {
+        p.edit().putString(scopedKey(userId, "game"), g.id).apply()
+    }
+
+    fun selectedWeaponIds(userId: String? = null): Set<String> {
+        val raw = p.getString(scopedKey(userId, "selected_weapon_ids"), null)
+        val validIds = WeaponPresets.all.map { it.id }.toSet()
+        if (!raw.isNullOrBlank()) {
+            val parsed = raw.split(',')
+                .map { it.trim() }
+                .filter { it in validIds }
+                .toSet()
+            if (parsed.isNotEmpty()) return parsed
         }
-        return out
+        val legacySingle = p.getString("selected_weapon_id", null)?.takeIf { it in validIds }
+        return setOf(legacySingle ?: WeaponPresets.all.first().id)
     }
 
-    private fun writeProfiles(m: Map<String, SensiSet>) =
-        p.edit().putString("profiles", m.entries.joinToString("\n") { "${it.key}=${it.value.encode()}" }).apply()
-
-    fun saveProfile(name: String, set: SensiSet): String? {
-        val n = clean(name)
-        if (n.isEmpty()) return null
-        val m = LinkedHashMap(profiles())
-        m[n] = set
-        writeProfiles(m)
-        return n
+    fun setSelectedWeaponIds(ids: Set<String>, userId: String? = null) {
+        val validIds = WeaponPresets.all.map { it.id }.toSet()
+        val cleaned = ids.filter { it in validIds }.ifEmpty { listOf(WeaponPresets.all.first().id) }
+        p.edit().putString(scopedKey(userId, "selected_weapon_ids"), cleaned.joinToString(",")).apply()
     }
 
-    fun deleteProfile(name: String) {
-        val m = LinkedHashMap(profiles())
-        m.remove(name)
-        writeProfiles(m)
-        if (selectedProfile() == name) setSelectedProfile(null)
+    fun dpiBaseline(userId: String? = null): DpiSnapshot? {
+        val raw = p.getString(scopedKey(userId, "dpi_baseline"), null)
+            ?: p.getString("dpi_baseline", null)
+        return DpiSnapshot.decode(raw)
     }
 
-    fun selectedProfile(): String? = p.getString("selected_profile", null)
-
-    fun setSelectedProfile(name: String?) = p.edit().putString("selected_profile", name).apply()
-
-    fun dpiBaseline(): DpiSnapshot? = DpiSnapshot.decode(p.getString("dpi_baseline", null))
-
-    fun setDpiBaseline(s: DpiSnapshot?) =
-        p.edit().apply { if (s == null) remove("dpi_baseline") else putString("dpi_baseline", s.encode()) }.apply()
+    fun setDpiBaseline(s: DpiSnapshot?, userId: String? = null) {
+        val k = scopedKey(userId, "dpi_baseline")
+        p.edit().apply { if (s == null) remove(k) else putString(k, s.encode()) }.apply()
+    }
 }

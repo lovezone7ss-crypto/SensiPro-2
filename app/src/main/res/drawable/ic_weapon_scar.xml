@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- SCAR modular flat-top rifle with boot stock -->
+    <path
+        android:fillColor="#19E2B6"
+        android:pathData="M4,19 L14,19 L15,18 L34,18 L35,20 L44,20 L44,22.2 L35,22.5 L32,25 L26,25 L27,36 L23,36 L22,25 L17,25 L15,34 L11,34 L12,26 L4,29 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M19,15 L28,15 L29,18 L19,18 Z" />
+</vector>

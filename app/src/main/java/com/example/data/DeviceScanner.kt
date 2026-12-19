@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -31,11 +33,13 @@ import com.example.model.BatteryInfo
 import com.example.model.CpuCluster
 import com.example.model.CpuHardware
 import com.example.model.DensityState
+import com.example.model.DeviceAccuracyReport
 import com.example.model.DisplayInfo
 import com.example.model.GameInstall
 import com.example.model.GpuHardware
 import com.example.model.HardwareInfo
 import com.example.model.LiveInfo
+import com.example.model.NetworkTelemetry
 import com.example.model.PowerInfo
 import com.example.model.RamInfo
 import com.example.model.Reading
@@ -49,10 +53,8 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Read-only scanner, zero permissions. Two layers:
- *  - scanHardware(): static facts (SoC, GPU, touch). Cached; only re-run on force.
- *  - scanLive(): values that change (RAM, display, battery, thermal ...). Cheap.
- * Both do file/process/EGL work, so call them off the main thread.
+ * Read-only hardware and live telemetry scanner using official Android APIs.
+ * Never fabricates unsupported OS-blocked telemetry.
  */
 object DeviceScanner {
     private const val MB = 1024L * 1024L
@@ -69,15 +71,15 @@ object DeviceScanner {
         if (cached != null && !force) return cached
         val app = context.applicationContext
         val hw = HardwareInfo(
-            manufacturer = (Build.MANUFACTURER ?: "").replaceFirstChar { it.uppercase() },
-            model = Build.MODEL ?: "",
+            manufacturer = (Build.MANUFACTURER ?: "Unknown").replaceFirstChar { it.uppercase() },
+            model = Build.MODEL ?: "Android",
             androidVersion = Build.VERSION.RELEASE ?: "",
             sdkInt = Build.VERSION.SDK_INT,
-            securityPatch = if (Build.VERSION.SDK_INT >= 23 && !Build.VERSION.SECURITY_PATCH.isNullOrBlank())
+            securityPatch = if (!Build.VERSION.SECURITY_PATCH.isNullOrBlank())
                 Reading.available(Build.VERSION.SECURITY_PATCH) else Reading.missing(),
             cpu = scanCpu(),
-            gpu = try { scanGpu(app) } catch (e: Exception) { emptyGpu("স্ক্যান ব্যর্থ: ${e.javaClass.simpleName}") },
-            touch = try { scanTouch(app) } catch (e: Exception) { emptyTouch() }
+            gpu = try { scanGpu(app) } catch (e: Exception) { emptyGpu("Scan failed: ${e.javaClass.simpleName}") },
+            touch = try { scanTouch(app) } catch (_: Exception) { emptyTouch() }
         )
         cachedHardware = hw
         return hw
@@ -85,7 +87,7 @@ object DeviceScanner {
 
     private fun readText(path: String): String? = try {
         File(path).readText()
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         null
     }
 
@@ -105,20 +107,20 @@ object DeviceScanner {
         val possible = CpuInfoParser.parseCpuRange(readText("/sys/devices/system/cpu/possible"))
         val avail = Runtime.getRuntime().availableProcessors()
         val total: Reading<Int> = if (possible != null) Reading.available(possible)
-        else Reading.estimated(avail, "সিস্টেম ফাইল পড়া যায়নি; availableProcessors() থেকে")
+        else Reading.estimated(avail, "Derived from availableProcessors()")
         val clusters: Reading<List<CpuCluster>> =
             if (parsed != null && parsed.coreParts.isNotEmpty())
                 Reading.available(CpuInfoParser.clusters(parsed.coreParts))
-            else Reading.restricted("/proc/cpuinfo থেকে কোর টাইপ পড়া যায়নি")
+            else Reading.restricted("Core topology restricted on this OS build")
         val n = possible ?: avail
         val mins = (0 until n).mapNotNull { readInt("/sys/devices/system/cpu/cpu$it/cpufreq/cpuinfo_min_freq") }
         val maxs = (0 until n).mapNotNull { readInt("/sys/devices/system/cpu/cpu$it/cpufreq/cpuinfo_max_freq") }
-        val note = "Android ১০+ এ অনেক ফোনে এই ফাইল অ্যাপকে পড়তে দেওয়া হয় না"
+        val freqNote = "Restricted by SELinux on Android 10+ for standard apps"
         return CpuHardware(
             socManufacturer = socMfr?.let { Reading.available(it) }
-                ?: Reading.unsupported("Android 12 (API 31) এর আগে Build.SOC_MANUFACTURER নেই"),
+                ?: Reading.unsupported("Requires Android 12+ (API 31)"),
             socModel = socModel?.let { Reading.available(it) }
-                ?: Reading.unsupported("Android 12 (API 31) এর আগে Build.SOC_MODEL নেই"),
+                ?: Reading.unsupported("Requires Android 12+ (API 31)"),
             chipset = chipset,
             hardwareName = hardwareName?.let { Reading.available(it) } ?: Reading.missing(),
             primaryAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown",
@@ -127,8 +129,8 @@ object DeviceScanner {
             availableCores = avail,
             totalCores = total,
             clusters = clusters,
-            minFreqMhz = if (mins.isNotEmpty()) Reading.available(mins.minOrNull()!! / 1000) else Reading.restricted(note),
-            maxFreqMhz = if (maxs.isNotEmpty()) Reading.available(maxs.maxOrNull()!! / 1000) else Reading.restricted(note)
+            minFreqMhz = if (mins.isNotEmpty()) Reading.available(mins.minOrNull()!! / 1000) else Reading.restricted(freqNote),
+            maxFreqMhz = if (maxs.isNotEmpty()) Reading.available(maxs.maxOrNull()!! / 1000) else Reading.restricted(freqNote)
         )
     }
 
@@ -179,7 +181,7 @@ object DeviceScanner {
                 GLES20.glGetString(GLES20.GL_EXTENSIONS),
                 if (tex[0] > 0) tex[0] else null
             )
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return null
         } finally {
             try {
@@ -206,19 +208,19 @@ object DeviceScanner {
             pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x402000) -> Reading.available("1.2")
             pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x401000) -> Reading.available("1.1")
             pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x400003) -> Reading.available("1.0")
-            else -> Reading.unsupported("Vulkan hardware feature ঘোষণা করা নেই")
+            else -> Reading.unsupported("Vulkan hardware feature not declared")
         }
         val caps = mutableListOf<String>()
         declared.value?.let { caps += "OpenGL ES $it" }
         vulkan.value?.let { caps += "Vulkan $it" }
         val ext = gl?.extensions.orEmpty()
-        if (ext.contains("astc", true)) caps += "ASTC টেক্সচার কম্প্রেশন"
-        if (ext.contains("s3tc", true) || ext.contains("dxt", true)) caps += "S3TC/DXT টেক্সচার"
+        if (ext.contains("astc", true)) caps += "ASTC texture compression"
+        if (ext.contains("s3tc", true) || ext.contains("dxt", true)) caps += "S3TC/DXT texture compression"
         if (ext.contains("framebuffer_fetch", true)) caps += "Framebuffer fetch"
         if (gl == null) {
             return GpuHardware(
-                vendor = Reading.missing("EGL context তৈরি করা যায়নি"),
-                renderer = Reading.missing("EGL context তৈরি করা যায়নি"),
+                vendor = Reading.missing("EGL context unavailable"),
+                renderer = Reading.missing("EGL context unavailable"),
                 glVersion = Reading.missing(),
                 glEsDeclared = declared,
                 vulkan = vulkan,
@@ -252,13 +254,13 @@ object DeviceScanner {
         val has = pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
         val level: Reading<String> = when {
             pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH_JAZZHAND) ->
-                Reading.available("Multitouch (৫+ আঙুল আলাদা ট্র্যাক)")
+                Reading.available("Multitouch (5+ fingers independent)")
             pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH_DISTINCT) ->
-                Reading.available("Multitouch (২+ আঙুল আলাদা ট্র্যাক)")
+                Reading.available("Multitouch (2+ fingers independent)")
             pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH) ->
                 Reading.available("Basic multitouch")
             has -> Reading.available("Single touch")
-            else -> Reading.unsupported("টাচস্ক্রিন ফিচার ঘোষণা করা নেই")
+            else -> Reading.unsupported("Touchscreen feature not declared")
         }
         val devices = mutableListOf<TouchDevice>()
         for (id in InputDevice.getDeviceIds()) {
@@ -266,7 +268,7 @@ object DeviceScanner {
             if (!d.supportsSource(InputDevice.SOURCE_TOUCHSCREEN)) continue
             val src = InputDevice.SOURCE_TOUCHSCREEN
             devices += TouchDevice(
-                name = d.name ?: "touch",
+                name = d.name ?: "touchscreen",
                 xMax = d.getMotionRange(MotionEvent.AXIS_X, src)?.max,
                 yMax = d.getMotionRange(MotionEvent.AXIS_Y, src)?.max,
                 hasPressure = d.getMotionRange(MotionEvent.AXIS_PRESSURE, src) != null,
@@ -274,49 +276,114 @@ object DeviceScanner {
             )
         }
         return TouchHardware(
-            has, level, devices,
-            Reading.missing("Android কোনো সরাসরি API দেয় না। নিচের টাচ টেস্ট প্যাডে আনুমানিক মাপা যায়।")
+            hasTouchscreen = has,
+            multitouch = level,
+            devices = devices,
+            samplingRateHz = Reading.missing("Android provides no direct API; use Touch Probe Pad to estimate.")
         )
     }
 
     private fun emptyTouch() = TouchHardware(false, Reading.missing(), emptyList(), Reading.missing())
 
-    // ------------------------------------------------------------------ live
     fun scanLive(context: Context): LiveInfo {
         val app = context.applicationContext
         val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
         val cores = CpuInfoParser.parseCpuRange(readText("/sys/devices/system/cpu/possible"))
             ?: Runtime.getRuntime().availableProcessors()
         val cur = (0 until cores).mapNotNull { readInt("/sys/devices/system/cpu/cpu$it/cpufreq/scaling_cur_freq") }
+        val storagePair = scanStorage()
         return LiveInfo(
             ram = scanRam(app),
             display = scanDisplay(app),
             battery = scanBattery(app),
             thermal = scanThermal(pm),
             power = scanPower(pm),
-            freeStorageGb = try {
-                Reading.available(StatFs(Environment.getDataDirectory().path).availableBytes / GB)
-            } catch (e: Exception) {
-                Reading.missing()
-            },
-            cpuCurFreqMhz = if (cur.isNotEmpty()) Reading.measured(cur.maxOrNull()!! / 1000, "সবচেয়ে দ্রুত কোরের বর্তমান ফ্রিকোয়েন্সি")
-            else Reading.restricted("Android ১০+ এ অনেক ফোনে এই ফাইল পড়া যায় না"),
+            network = scanNetwork(app),
+            totalStorageGb = storagePair.first,
+            freeStorageGb = storagePair.second,
+            cpuCurFreqMhz = if (cur.isNotEmpty()) Reading.measured(cur.maxOrNull()!! / 1000, "Fastest active core frequency")
+            else Reading.restricted("Restricted on Android 10+"),
             cpuLoadPercent = sampleCpuLoad(),
             games = scanGames(app.packageManager)
         )
     }
 
+    fun scanNetwork(ctx: Context): NetworkTelemetry {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return NetworkTelemetry(
+                isConnected = false,
+                transportLabel = "Unavailable",
+                isValidated = false,
+                isMetered = false,
+                downBandwidthMbps = Reading.missing("ConnectivityManager unavailable"),
+                upBandwidthMbps = Reading.missing("ConnectivityManager unavailable"),
+                note = "System connectivity service unavailable."
+            )
+        val active = cm.activeNetwork
+        val caps = active?.let { cm.getNetworkCapabilities(it) }
+        if (active == null || caps == null) {
+            return NetworkTelemetry(
+                isConnected = false,
+                transportLabel = "Offline",
+                isValidated = false,
+                isMetered = false,
+                downBandwidthMbps = Reading.missing("No active network"),
+                upBandwidthMbps = Reading.missing("No active network"),
+                note = "Offline — local calibration and Room storage remain fully functional."
+            )
+        }
+        val transport = when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Cellular"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+            else -> "Connected"
+        }
+        val downKbps = caps.linkDownstreamBandwidthKbps
+        val upKbps = caps.linkUpstreamBandwidthKbps
+        val downReading = if (downKbps > 0) {
+            Reading.estimated((downKbps / 1000).coerceAtLeast(1), "OS link capability estimate (not live speedtest)")
+        } else {
+            Reading.missing("Downstream link capability unavailable")
+        }
+        val upReading = if (upKbps > 0) {
+            Reading.estimated((upKbps / 1000).coerceAtLeast(1), "OS link capability estimate (not live speedtest)")
+        } else {
+            Reading.missing("Upstream link capability unavailable")
+        }
+        val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        return NetworkTelemetry(
+            isConnected = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            transportLabel = transport,
+            isValidated = validated,
+            isMetered = metered,
+            downBandwidthMbps = downReading,
+            upBandwidthMbps = upReading,
+            note = "In-game Free Fire ping ms requires connecting to Garena game servers and is not fabricated."
+        )
+    }
+
+    private fun scanStorage(): Pair<Reading<Double>, Reading<Double>> = try {
+        val stat = StatFs(Environment.getDataDirectory().path)
+        val total = Reading.available(stat.totalBytes / GB)
+        val free = Reading.available(stat.availableBytes / GB)
+        total to free
+    } catch (_: Exception) {
+        Reading.missing<Double>() to Reading.missing()
+    }
+
     private fun sampleCpuLoad(): Reading<Int> {
         val a = readText("/proc/stat")?.let { CpuInfoParser.parseStat(it) }
-            ?: return Reading.restricted("Android ৮+ এ /proc/stat সাধারণ অ্যাপকে পড়তে দেওয়া হয় না")
+            ?: return Reading.restricted("/proc/stat is blocked for apps on Android 8+")
         try {
-            Thread.sleep(250)
-        } catch (e: InterruptedException) {
+            Thread.sleep(200)
+        } catch (_: InterruptedException) {
             return Reading.missing()
         }
         val b = readText("/proc/stat")?.let { CpuInfoParser.parseStat(it) } ?: return Reading.missing()
         val p = CpuInfoParser.loadPercent(a, b)
-        return if (p != null) Reading.measured(p, "২৫০ ms নমুনা") else Reading.missing()
+        return if (p != null) Reading.measured(p, "200ms sample") else Reading.missing()
     }
 
     private fun scanRam(ctx: Context): RamInfo {
@@ -329,8 +396,14 @@ object DeviceScanner {
         val th = mi.threshold / MB
         val level = MemoryPressure.level(avail, th, mi.lowMemory)
         return RamInfo(
-            total, avail, used, pct, mi.lowMemory, th, am.isLowRamDevice,
-            if (level != null) Reading.estimated(level, "ফাঁকা RAM বনাম সিস্টেমের লো-মেমরি থ্রেশহোল্ড থেকে হিসাব") else Reading.missing()
+            totalMb = total,
+            availMb = avail,
+            usedMb = used,
+            usedPercent = pct,
+            lowMemory = mi.lowMemory,
+            thresholdMb = th,
+            isLowRamDevice = am.isLowRamDevice,
+            pressure = if (level != null) Reading.estimated(level, "Available RAM vs OS low-memory threshold") else Reading.missing()
         )
     }
 
@@ -339,7 +412,7 @@ object DeviceScanner {
         val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
         proc.waitFor()
         if (out.isEmpty()) null else out
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         null
     }
 
@@ -347,7 +420,7 @@ object DeviceScanner {
         cachedFactoryDensity?.let { return it }
         val v = DensityCheck.parseFactory(getProp("ro.sf.lcd_density"))
             ?: DensityCheck.parseFactory(getProp("ro.product.lcd_density"))
-        val r: Reading<Int> = if (v != null) Reading.available(v) else Reading.missing("সিস্টেম ডিফল্ট ডেনসিটি পড়া যায়নি")
+        val r: Reading<Int> = if (v != null) Reading.available(v) else Reading.missing("System default density property hidden")
         cachedFactoryDensity = r
         return r
     }
@@ -357,43 +430,47 @@ object DeviceScanner {
         val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         val display = dm.getDisplay(Display.DEFAULT_DISPLAY)
         val metrics = DisplayMetrics()
-        display.getRealMetrics(metrics)
-        val logical = ctx.resources.configuration.densityDpi.let { if (it > 0) it else metrics.densityDpi }
+        display?.getRealMetrics(metrics) ?: metrics.setTo(ctx.resources.displayMetrics)
+        val logicalDpi = ctx.resources.configuration.densityDpi.let { if (it > 0) it else metrics.densityDpi }
+        val displayDensity = if (metrics.density > 0f) metrics.density else (logicalDpi / 160f)
         val plausible = metrics.xdpi > 50f && metrics.ydpi > 50f
         val inches: Reading<Double> = if (plausible) {
             val w = metrics.widthPixels / metrics.xdpi.toDouble()
             val h = metrics.heightPixels / metrics.ydpi.toDouble()
-            Reading.estimated(sqrt(w * w + h * h), "xdpi/ydpi থেকে হিসাব; ফোনের ঘোষিত মান ভুল হলে এটাও ভুল হবে")
-        } else Reading.missing("xdpi/ydpi বিশ্বাসযোগ্য নয়")
+            Reading.estimated(sqrt(w * w + h * h), "Estimated from xdpi/ydpi panel metrics")
+        } else Reading.missing("xdpi/ydpi values unreliable")
         val factory = factoryDensity()
-        val state = DensityCheck.evaluate(logical, factory.value)
+        val state = DensityCheck.evaluate(logicalDpi, factory.value)
         val override: Reading<String> = when (state) {
-            DensityState.UNKNOWN -> Reading.missing("তুলনা করার মতো সিস্টেম ডিফল্ট পাওয়া যায়নি")
-            DensityState.MATCHES_DEFAULT -> Reading.available("ওভাররাইড পাওয়া যায়নি", "বর্তমান $logical = সিস্টেম ডিফল্ট ${factory.value}")
+            DensityState.UNKNOWN -> Reading.missing("System factory DPI unavailable for comparison")
+            DensityState.MATCHES_DEFAULT -> Reading.available("Matches factory default", "Current $logicalDpi = Default ${factory.value}")
             DensityState.DIFFERS_FROM_DEFAULT -> Reading.estimated(
-                "সম্ভাব্য ওভাররাইড",
-                "বর্তমান $logical, সিস্টেম ডিফল্ট ${factory.value}। এটা OEM-এর ডিফল্ট স্কেল বা Display size সেটিংও হতে পারে — নিশ্চিত নয়।"
+                "Custom DPI / Display Size",
+                "Current $logicalDpi vs Factory ${factory.value}"
             )
         }
         var modeStr: String? = null
         var scaleInfo: Reading<String> = Reading.missing()
         val modes = mutableListOf<String>()
         try {
-            val m = display.mode
-            modeStr = "${m.physicalWidth}x${m.physicalHeight} @ ${fmt("%.0f", m.refreshRate)}Hz"
-            for (s in display.supportedModes) modes += "${s.physicalWidth}x${s.physicalHeight} @ ${fmt("%.0f", s.refreshRate)}Hz"
-            val nativeMax = max(m.physicalWidth, m.physicalHeight)
-            val nativeMin = min(m.physicalWidth, m.physicalHeight)
-            val curMax = max(metrics.widthPixels, metrics.heightPixels)
-            val curMin = min(metrics.widthPixels, metrics.heightPixels)
-            scaleInfo = if (nativeMax.toLong() * nativeMin > curMax.toLong() * curMin)
-                Reading.available("স্কেল করা: ${nativeMax}x$nativeMin → ${curMax}x$curMin")
-            else Reading.available("নেটিভ রেজোলিউশন")
+            val m = display?.mode
+            if (m != null) {
+                modeStr = "${m.physicalWidth}x${m.physicalHeight} @ ${fmt("%.0f", m.refreshRate)}Hz"
+                for (s in display.supportedModes) modes += "${s.physicalWidth}x${s.physicalHeight} @ ${fmt("%.0f", s.refreshRate)}Hz"
+                val nativeMax = max(m.physicalWidth, m.physicalHeight)
+                val nativeMin = min(m.physicalWidth, m.physicalHeight)
+                val curMax = max(metrics.widthPixels, metrics.heightPixels)
+                val curMin = min(metrics.widthPixels, metrics.heightPixels)
+                scaleInfo = if (nativeMax.toLong() * nativeMin > curMax.toLong() * curMin)
+                    Reading.available("Scaled: ${nativeMax}x$nativeMin -> ${curMax}x$curMin")
+                else Reading.available("Native resolution")
+            }
         } catch (_: Exception) {
             scaleInfo = Reading.missing()
         }
         return DisplayInfo(
-            densityDpi = logical,
+            densityDpi = logicalDpi,
+            density = displayDensity,
             factoryDensity = factory,
             densityOverride = override,
             densityState = state,
@@ -402,7 +479,7 @@ object DeviceScanner {
             widthPx = metrics.widthPixels,
             heightPx = metrics.heightPixels,
             inches = inches,
-            refreshHz = display.refreshRate,
+            refreshHz = display?.refreshRate ?: 60f,
             currentMode = modeStr,
             supportedModes = modes.distinct(),
             resolutionScale = scaleInfo,
@@ -424,29 +501,30 @@ object DeviceScanner {
             status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val cycles: Reading<Int> = if (Build.VERSION.SDK_INT >= 34) {
             val c = b.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)
-            if (c > 0) Reading.available(c) else Reading.missing("ফোন এই তথ্য দেয়নি")
-        } else Reading.unsupported("Android 14+ দরকার")
+            if (c > 0) Reading.available(c) else Reading.missing("Cycle count not reported by vendor")
+        } else Reading.unsupported("Requires Android 14+")
         return BatteryInfo(pct, temp, healthLabel(b.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)), charging, cycles)
     }
 
     private fun scanThermal(pm: PowerManager): ThermalInfo {
         val status = if (Build.VERSION.SDK_INT >= 29) {
-            try { pm.currentThermalStatus } catch (e: Exception) { -1 }
+            try { pm.currentThermalStatus } catch (_: Exception) { -1 }
         } else -1
         val headroom: Reading<Float> = if (Build.VERSION.SDK_INT >= 30) {
             try {
                 val h = pm.getThermalHeadroom(10)
-                if (h.isNaN()) Reading.unsupported("এই ফোন থার্মাল হেডরুম দেয় না") else Reading.measured(h, "১.০ ≈ সিভিয়ার থ্রটলিং সীমা")
-            } catch (e: Exception) {
+                if (h.isNaN()) Reading.unsupported("Thermal headroom unsupported")
+                else Reading.measured(h, "1.0 = severe throttling threshold")
+            } catch (_: Exception) {
                 Reading.missing()
             }
-        } else Reading.unsupported("Android 11+ দরকার")
+        } else Reading.unsupported("Requires Android 11+")
         return ThermalInfo(status, thermalLabel(status), headroom)
     }
 
     private fun scanPower(pm: PowerManager): PowerInfo = PowerInfo(
-        powerSave = try { Reading.available(pm.isPowerSaveMode) } catch (e: Exception) { Reading.missing() },
-        sustainedPerf = try { Reading.available(pm.isSustainedPerformanceModeSupported) } catch (e: Exception) { Reading.unsupported() }
+        powerSave = try { Reading.available(pm.isPowerSaveMode) } catch (_: Exception) { Reading.missing() },
+        sustainedPerf = try { Reading.available(pm.isSustainedPerformanceModeSupported) } catch (_: Exception) { Reading.unsupported() }
     )
 
     @Suppress("DEPRECATION")
@@ -456,11 +534,62 @@ object DeviceScanner {
                 pm.getPackageInfo(gp.packageName, PackageManager.PackageInfoFlags.of(0L))
             else pm.getPackageInfo(gp.packageName, 0)
             GameInstall(gp, true, pi.versionName)
-        } catch (_: PackageManager.NameNotFoundException) {
-            GameInstall(gp, false, null)
         } catch (_: Exception) {
             GameInstall(gp, false, null)
         }
+    }
+
+    fun buildAccuracyReport(
+        hw: HardwareInfo?,
+        lv: LiveInfo?,
+        touchHz: Int?,
+        hasFrameStats: Boolean,
+        missingPermissions: List<String>
+    ): DeviceAccuracyReport {
+        val detected = mutableListOf<String>()
+        val used = mutableListOf<String>()
+        val unavailable = mutableListOf<String>()
+        val estimated = mutableListOf<String>()
+
+        if (hw != null && lv != null) {
+            detected += "Device: ${hw.manufacturer} ${hw.model} (Android ${hw.androidVersion})"
+            detected += "Display: ${lv.display.widthPx}x${lv.display.heightPx}px, ${lv.display.densityDpi} DPI, density=${fmt("%.2f", lv.display.density)}, sw=${lv.display.smallestWidthDp}dp"
+            detected += "Refresh Rate: ${fmt("%.0f", lv.display.refreshHz)} Hz"
+            detected += "RAM: ${lv.ram.availMb} / ${lv.ram.totalMb} MB free"
+            lv.totalStorageGb.value?.let { tot ->
+                val free = lv.freeStorageGb.value
+                detected += if (free != null) "Storage: ${fmt("%.1f", free)} / ${fmt("%.1f", tot)} GB free" else "Storage: ${fmt("%.1f", tot)} GB total"
+            }
+            detected += "Network: ${lv.network.transportLabel} (${if (lv.network.isConnected) "Online" else "Offline"})"
+
+            used += "Logical DPI (${lv.display.densityDpi} DPI)"
+            used += "Resolution (${lv.display.widthPx}x${lv.display.heightPx}px)"
+            used += "Display Density (${fmt("%.2f", lv.display.density)}x)"
+            used += "Display Refresh Rate (${fmt("%.0f", lv.display.refreshHz)}Hz)"
+            used += "RAM Headroom (${lv.ram.availMb}MB free)"
+            if (lv.thermal.status >= 0) used += "Thermal Status (${lv.thermal.label})"
+            if (hasFrameStats) used += "Measured App Frame Stability"
+
+            unavailable += "True In-Game Free Fire FPS (blocked by Android sandbox)"
+            unavailable += "Real-Time GPU Load / Utilization (no public Android API)"
+            unavailable += "In-Game Server Ping ms (requires live game server connection)"
+            if (lv.cpuLoadPercent.value == null) unavailable += "Kernel CPU Load (/proc/stat restricted on Android 8+)"
+            if (lv.cpuCurFreqMhz.value == null) unavailable += "Per-Core Live CPU Clock (restricted by SELinux)"
+            if (touchHz == null) unavailable += "Hardware Touch Sampling Rate (no OS API; use Touch Pad)"
+
+            hw.cpu.chipset.tierScore?.let { estimated += "Chipset Tier Lookup (${hw.cpu.chipset.marketingName ?: hw.cpu.chipset.rawCode})" }
+            hw.gpu.estimate?.score?.let { estimated += "GPU Class Estimate (${hw.gpu.estimate.family} ~$it/100)" }
+            lv.display.inches.value?.let { estimated += "Screen Diagonal (${fmt("%.1f", it)}\" from xdpi/ydpi)" }
+            touchHz?.let { estimated += "Touch Sampling Estimate (~$it Hz from Touch Pad)" }
+        }
+
+        return DeviceAccuracyReport(
+            detectedDirectly = detected,
+            usedInCalculation = used,
+            unavailable = unavailable,
+            estimated = estimated,
+            missingOptionalPermissions = missingPermissions
+        )
     }
 
     private fun healthLabel(code: Int): String = when (code) {

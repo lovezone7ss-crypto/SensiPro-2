@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- M1014 tactical semi-auto shotgun -->
+    <path
+        android:fillColor="#19E2B6"
+        android:pathData="M4,21 L12,21 L16,19 L44,19 L44,21.5 L38,21.5 L38,24 L25,24.5 L18,25 L15,32 L11,32 L12,26 L4,29 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M18,17.5 L28,17.5 L28,19 L18,19 Z" />
+</vector>

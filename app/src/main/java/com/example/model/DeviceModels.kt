@@ -5,22 +5,21 @@ import com.example.engine.GameProfile
 import com.example.engine.GpuEstimate
 import java.util.Locale
 
-/** Locale-safe formatting (avoids Bengali/Arabic digits in numbers shown next to units). */
+/** Locale-safe formatting (avoids localized digits next to units). */
 fun fmt(format: String, vararg args: Any?): String = String.format(Locale.US, format, *args)
 
-/** Where a value came from. Never mix these up in the UI. */
+/** Honest provenance of a value. Never mix measured, estimated, or unavailable fields. */
 enum class Status(val label: String) {
-    AVAILABLE("সরাসরি পাওয়া গেছে"),
-    MEASURED("লাইভ মাপা"),
-    ESTIMATED("আনুমানিক"),
-    NOT_AVAILABLE("পাওয়া যায়নি"),
-    RESTRICTED("Android ব্লক করেছে"),
-    NOT_SUPPORTED("এই ফোনে সাপোর্ট নেই")
+    AVAILABLE("Detected"),
+    MEASURED("Live Measured"),
+    ESTIMATED("Estimated"),
+    NOT_AVAILABLE("Not Available"),
+    RESTRICTED("Restricted"),
+    NOT_SUPPORTED("Unsupported")
 }
 
 enum class Severity { GOOD, WARNING, CRITICAL, UNKNOWN }
 
-/** A value that may be missing, together with the reason/source. Missing is null, never a fake 0. */
 data class Reading<out T>(val value: T?, val status: Status, val note: String? = null) {
     companion object {
         fun <T> available(v: T, note: String? = null) = Reading(v, Status.AVAILABLE, note)
@@ -33,15 +32,14 @@ data class Reading<out T>(val value: T?, val status: Status, val note: String? =
 }
 
 enum class PressureLevel(val label: String) {
-    NORMAL("স্বাভাবিক"),
-    ELEVATED("বাড়ছে"),
-    HIGH("বেশি"),
-    CRITICAL("ক্রিটিক্যাল")
+    NORMAL("Normal"),
+    ELEVATED("Elevated"),
+    HIGH("High"),
+    CRITICAL("Critical")
 }
 
 enum class DensityState { UNKNOWN, MATCHES_DEFAULT, DIFFERS_FROM_DEFAULT }
 
-// ---------------- static hardware ----------------
 data class CpuCluster(val name: String, val count: Int)
 
 data class CpuHardware(
@@ -97,7 +95,6 @@ data class HardwareInfo(
     val touch: TouchHardware
 )
 
-// ---------------- live / changeable ----------------
 data class RamInfo(
     val totalMb: Long,
     val availMb: Long,
@@ -111,6 +108,7 @@ data class RamInfo(
 
 data class DisplayInfo(
     val densityDpi: Int,
+    val density: Float,
     val factoryDensity: Reading<Int>,
     val densityOverride: Reading<String>,
     val densityState: DensityState,
@@ -139,6 +137,16 @@ data class ThermalInfo(val status: Int, val label: String, val headroom: Reading
 
 data class PowerInfo(val powerSave: Reading<Boolean>, val sustainedPerf: Reading<Boolean>)
 
+data class NetworkTelemetry(
+    val isConnected: Boolean,
+    val transportLabel: String,
+    val isValidated: Boolean,
+    val isMetered: Boolean,
+    val downBandwidthMbps: Reading<Int>,
+    val upBandwidthMbps: Reading<Int>,
+    val note: String
+)
+
 data class GameInstall(val profile: GameProfile, val installed: Boolean, val version: String?)
 
 data class LiveInfo(
@@ -147,8 +155,18 @@ data class LiveInfo(
     val battery: BatteryInfo,
     val thermal: ThermalInfo,
     val power: PowerInfo,
+    val network: NetworkTelemetry,
+    val totalStorageGb: Reading<Double>,
     val freeStorageGb: Reading<Double>,
     val cpuCurFreqMhz: Reading<Int>,
     val cpuLoadPercent: Reading<Int>,
     val games: List<GameInstall>
+)
+
+data class DeviceAccuracyReport(
+    val detectedDirectly: List<String>,
+    val usedInCalculation: List<String>,
+    val unavailable: List<String>,
+    val estimated: List<String>,
+    val missingOptionalPermissions: List<String>
 )

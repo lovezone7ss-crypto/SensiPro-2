@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Account-level preferences and backup metadata for a Google-authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Google account email" },
+        "displayName": { "type": "string", "description": "Google display name" },
+        "preferredGameId": { "type": "string", "enum": ["ff", "ffmax"], "description": "Active game selection" },
+        "lastBackupDeviceId": { "type": "string", "description": "Most recent device profile ID that synced" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["userId", "email", "displayName", "preferredGameId", "createdAt", "updatedAt"]
+    },
+    "DeviceProfile": {
+      "title": "DeviceProfile",
+      "description": "Device-specific hardware snapshot, DPI, style, feedback offsets, and sync version.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceProfileId": { "type": "string" },
+        "manufacturer": { "type": "string" },
+        "model": { "type": "string" },
+        "widthPx": { "type": "integer" },
+        "heightPx": { "type": "integer" },
+        "densityDpi": { "type": "integer" },
+        "smallestWidthDp": { "type": "integer" },
+        "refreshHz": { "type": "number" },
+        "selectedStyle": { "type": "string", "enum": ["AGGRESSIVE_DRAG", "BALANCED", "PRECISION_CONTROL", "CUSTOM_TUNED"] },
+        "selectedProfileName": { "type": "string" },
+        "feedbackOffsets": { "type": "string", "description": "Encoded per-scope feedback offsets" },
+        "clientVersion": { "type": "integer" },
+        "clientUpdatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "deviceProfileId", "manufacturer", "model",
+        "widthPx", "heightPx", "densityDpi", "smallestWidthDp",
+        "refreshHz", "selectedStyle", "feedbackOffsets",
+        "clientVersion", "clientUpdatedAtMs", "createdAt", "updatedAt"
+      ]
+    },
+    "SavedSensiProfile": {
+      "title": "SavedSensiProfile",
+      "description": "User-saved 0..200 sensitivity profile scoped to a specific device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceProfileId": { "type": "string" },
+        "name": { "type": "string" },
+        "styleName": { "type": "string" },
+        "general": { "type": "integer" },
+        "redDot": { "type": "integer" },
+        "scope2x": { "type": "integer" },
+        "scope4x": { "type": "integer" },
+        "sniperScope": { "type": "integer" },
+        "freeLook": { "type": "integer" },
+        "clientVersion": { "type": "integer" },
+        "clientUpdatedAtMs": { "type": "integer" },
+        "deleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "deviceProfileId", "name", "styleName",
+        "general", "redDot", "scope2x", "scope4x", "sniperScope", "freeLook",
+        "clientVersion", "clientUpdatedAtMs", "deleted", "createdAt", "updatedAt"
+      ]
+    },
+    "SensitivityHistoryEntry": {
+      "title": "SensitivityHistoryEntry",
+      "description": "Device-specific recommendation and DPI history record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceProfileId": { "type": "string" },
+        "reason": { "type": "string" },
+        "dpi": { "type": "integer" },
+        "smallestWidthDp": { "type": "integer" },
+        "refreshHz": { "type": "number" },
+        "styleName": { "type": "string" },
+        "general": { "type": "integer" },
+        "redDot": { "type": "integer" },
+        "scope2x": { "type": "integer" },
+        "scope4x": { "type": "integer" },
+        "sniperScope": { "type": "integer" },
+        "freeLook": { "type": "integer" },
+        "clientVersion": { "type": "integer" },
+        "clientUpdatedAtMs": { "type": "integer" },
+        "deleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "deviceProfileId", "reason", "dpi", "smallestWidthDp", "refreshHz", "styleName",
+        "general", "redDot", "scope2x", "scope4x", "sniperScope", "freeLook",
+        "clientVersion", "clientUpdatedAtMs", "deleted", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Account-level preferences and backup metadata."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceProfile" },
+      "description": "Device-specific profile isolated per hardware device."
+    },
+    "/users/{userId}/devices/{deviceId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/SavedSensiProfile" },
+      "description": "Saved 0..200 sensitivity profiles per device."
+    },
+    "/users/{userId}/devices/{deviceId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/SensitivityHistoryEntry" },
+      "description": "Sensitivity and DPI history records per device."
+    }
+  }
+}

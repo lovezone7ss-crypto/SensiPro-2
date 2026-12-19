@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- UMP compact SMG with curved mag and optic rail -->
+    <path
+        android:fillColor="#19E2B6"
+        android:pathData="M5,20 L13,20 L15,18 L32,18 L34,20 L42,20 L42,22.5 L34,22.5 L32,25 L27,25 L29,37 L25,37.5 L23,25 L17,25 L15,34 L11,34 L12,25 L5,27 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M18,15.5 L26,15.5 L26,18 L18,18 Z" />
+</vector>

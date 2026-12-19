@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Desert Eagle heavy semi-auto pistol -->
+    <path
+        android:fillColor="#19E2B6"
+        android:pathData="M6,16 L38,16 L41,19 L41,22 L24,22 L21,27 L17,27 L15,37 L8,37 L11,22 L6,22 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M18,22 L23,22 L21,26 L17,26 Z" />
+    <path
+        android:fillColor="#0A0E14"
+        android:pathData="M19,23 L21.5,23 L20.5,25 L18.5,25 Z" />
+</vector>

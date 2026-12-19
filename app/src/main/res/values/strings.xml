@@ -1,15 +1,15 @@
 <resources>
     <string name="app_name">SensiPro</string>
-    <string name="app_subtitle">ফোনের আসল হার্ডওয়্যার ও অবস্থা পড়ে Free Fire / Free Fire MAX-এর জন্য শুরুর সেন্সি প্রস্তাব করে। কোনো পারমিশন, রুট বা গেম ফাইলে হাত দেওয়া লাগে না।</string>
-    <string name="tab_sensi">সেন্সি</string>
-    <string name="tab_scan">স্ক্যান</string>
-    <string name="tab_calibrate">ক্যালিব্রেট</string>
-    <string name="tab_guide">গাইড</string>
-    <string name="action_full_scan">বিস্তারিত স্ক্যান</string>
-    <string name="action_refresh_live">রিফ্রেশ (লাইভ)</string>
-    <string name="action_share">ফলাফল শেয়ার করো</string>
-    <string name="share_chooser_title">সেন্সি শেয়ার করো</string>
-    <string name="error_wait_scan">আগে স্ক্যান শেষ হতে দাও</string>
-    <string name="error_settings_open">এই ফোনে সরাসরি খোলা গেল না — Settings-এ হাতে খোঁজো</string>
-    <string name="error_profile_name_empty">আগে একটা নাম দাও</string>
+    <string name="app_subtitle">Automated device-aware 0–200 Free Fire &amp; Free Fire MAX sensitivity calibration. 100% free and ad-free.</string>
+    <string name="tab_sensi">Home</string>
+    <string name="tab_scan">Scan</string>
+    <string name="tab_weapons">Weapons</string>
+    <string name="tab_feedback">Feedback</string>
+    <string name="tab_compare">Compare</string>
+    <string name="action_full_scan">Full Scan</string>
+    <string name="action_refresh_live">Quick Verify</string>
+    <string name="action_share">Share Setup</string>
+    <string name="share_chooser_title">Share SensiPro Setup</string>
+    <string name="error_wait_scan">Please wait for the active scan to finish.</string>
+    <string name="error_settings_open">Unable to open this screen directly — check Android Settings manually.</string>
 </resources>

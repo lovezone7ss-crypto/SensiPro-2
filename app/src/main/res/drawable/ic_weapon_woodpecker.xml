@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Woodpecker marksman rifle with scope and long barrel -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M14,14 L27,14 L28,15.5 L28,17 L27,18 L14,18 L13,16 Z" />
+    <path
+        android:fillColor="#19E2B6"
+        android:pathData="M4,22 L12,21 L14,20 L31,20 L31,22 L45,22 L45,24 L31,24 L27,26 L24,33 L20,33 L21,26 L16,26 L13,34 L9,34 L11,26 L4,28 Z" />
+</vector>

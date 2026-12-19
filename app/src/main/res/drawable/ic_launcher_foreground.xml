@@ -3,6 +3,7 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/sensipro_launcher_art_1797402270501"
+        android:drawable="@drawable/sensipro_logo_v2_1797424577375"
         android:gravity="center" />
 </layer-list>
+
