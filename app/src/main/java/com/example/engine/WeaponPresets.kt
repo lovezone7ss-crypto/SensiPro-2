@@ -1,7 +1,7 @@
 package com.example.engine
 
 import androidx.annotation.DrawableRes
-import com.example.R
+import com.proshakib.sensipro.R
 
 enum class WeaponCategory(val label: String, val subtitle: String) {
     PLAYSTYLE_ONE_TAP(

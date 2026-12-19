@@ -85,7 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.proshakib.sensipro.R
 import com.example.engine.ScoreCard
 import com.example.model.LiveInfo
 import com.example.model.NetworkTelemetry

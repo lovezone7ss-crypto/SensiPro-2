@@ -3,7 +3,7 @@ package com.example.cloud
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.example.R
+import com.proshakib.sensipro.R
 import com.example.local.DeviceProfileEntity
 import com.example.local.SavedProfileEntity
 import com.example.local.SensiProDao

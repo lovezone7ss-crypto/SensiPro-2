@@ -150,7 +150,8 @@ object SensiEngine {
         limits: SensiLimits = SensiLimits(0, 200),
         selectedWeapons: List<WeaponPreset> = emptyList(),
         adaptiveOverride: SensiSet? = null,
-        cfg: ModelConfig = ModelConfig()
+        cfg: ModelConfig = ModelConfig(),
+        gripOffsetPoints: Int = 0
     ): Recommendation {
         val adj = mutableListOf<Adjustment>()
         val skipped = mutableListOf<String>()
@@ -234,7 +235,8 @@ object SensiEngine {
             skipped += "Thermal Status"
         }
 
-        val totalShift = adj.sumOf { it.points }.coerceIn(-cfg.maxTotalShift, cfg.maxTotalShift)
+        val totalShift = (adj.sumOf { it.points } + gripOffsetPoints.toDouble())
+            .coerceIn(-cfg.maxTotalShift, cfg.maxTotalShift)
         val systemProfile = if (style == PlayStyle.CUSTOM_TUNED) PlayStyle.BALANCED else style
         val systemValues = SensiSet(
             Scope.values().associateWith { sc ->
@@ -249,7 +251,7 @@ object SensiEngine {
                         .map { it.offsetsFromBase[sc] ?: 0 }
                         .average()
                         .roundToInt()
-                    limits.clamp(systemValues[sc] + (avgOffset * 0.45).roundToInt())
+                    limits.clamp(systemValues[sc] + (avgOffset * 0.55).roundToInt())
                 }
             )
         } else {
@@ -268,12 +270,11 @@ object SensiEngine {
             selectedWeapons.isNotEmpty() -> ValueOrigin.WEAPON_WEIGHTED
             else -> ValueOrigin.SYSTEM_RECOMMENDATION
         }
-
         val confidence = (42 + present * 8).coerceIn(40, 98)
         return Recommendation(
             values = finalValues,
             systemBaseline = systemValues,
-            base = weaponBlended,
+            base = systemValues,
             adjustments = adj,
             skipped = skipped,
             confidencePercent = confidence,

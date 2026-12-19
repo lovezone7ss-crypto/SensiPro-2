@@ -52,7 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.proshakib.sensipro.R
 import com.example.auth.findActivity
 import com.example.engine.GameplayProblem
 import com.example.engine.Scope
@@ -143,6 +143,41 @@ fun ComparisonScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        state.lastRecalibrationOutcome?.let { outcome ->
+            item {
+                Surface(
+                    color = SurfaceElevated,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, CyberMint.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = "Latest Adaptive Recalibration • v${outcome.nextVersionNumber}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = CyberMint
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = outcome.interpretationSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        outcome.conflictResolvedNote?.let { note ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = note,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = WarnAmber
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. Before / After Version Comparison Card (PART 13)
         item {
             TelemetryCard(

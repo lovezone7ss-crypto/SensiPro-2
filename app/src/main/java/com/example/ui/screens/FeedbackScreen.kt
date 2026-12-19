@@ -119,6 +119,12 @@ fun FeedbackScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "সব সমস্যা সিলেক্ট করো যেগুলো তুমি টেস্টে অনুভব করেছ। তারপর Reset & Generate New Sensitivity চাপো।",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -255,6 +261,12 @@ fun FeedbackScreen(
                                             text = problem.subtitleBn,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (isSelected) CyberMint else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "→ ${problem.affectedScopesHint}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) ElectricCyan else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                                         )
                                     }
                                 }

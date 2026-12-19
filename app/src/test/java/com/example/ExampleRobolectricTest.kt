@@ -49,6 +49,7 @@ import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.WeaponsScreen
 import com.example.ui.theme.SensiProTheme
 import com.example.viewmodel.SensiProUiState
+import com.proshakib.sensipro.R
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

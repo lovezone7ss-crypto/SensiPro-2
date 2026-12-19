@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.engine.DpiSnapshot
 import com.example.engine.GameProfile
 import com.example.engine.GameProfiles
+import com.example.engine.GripSurveyAnswers
 import com.example.engine.PlayStyle
 import com.example.engine.WeaponPresets
 
@@ -66,5 +67,14 @@ class ProfileStore(context: Context) {
     fun setDpiBaseline(s: DpiSnapshot?, userId: String? = null) {
         val k = scopedKey(userId, "dpi_baseline")
         p.edit().apply { if (s == null) remove(k) else putString(k, s.encode()) }.apply()
+    }
+
+    fun gripSurvey(userId: String? = null): GripSurveyAnswers? {
+        val raw = p.getString(scopedKey(userId, "grip_survey"), null)
+        return GripSurveyAnswers.decode(raw)
+    }
+
+    fun setGripSurvey(answers: GripSurveyAnswers, userId: String? = null) {
+        p.edit().putString(scopedKey(userId, "grip_survey"), answers.encode()).apply()
     }
 }

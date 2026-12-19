@@ -204,11 +204,17 @@ fun WeaponsScreen(
         if (selectedList.isNotEmpty()) {
             item {
                 TelemetryCard(
-                    title = "Selected Weapons 0–200 Targets (${selectedList.size})",
+                    title = "Selected Weapons (${state.selectedWeaponIds.size}) • Weighted Combined",
                     icon = Icons.Rounded.AdsClick,
                     accentColor = ElectricCyan,
                     modifier = Modifier.testTag("multi_weapon_compare_card")
                 ) {
+                    Text(
+                        text = "Weighted blend of your current weapon selection on the 0–200 scale. Tap a row to inspect handling details.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically

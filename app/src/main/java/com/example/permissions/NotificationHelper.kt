@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
-import com.example.R
+import com.proshakib.sensipro.R
 
 object NotificationHelper {
     const val CHANNEL_ID = "sensipro_alerts"

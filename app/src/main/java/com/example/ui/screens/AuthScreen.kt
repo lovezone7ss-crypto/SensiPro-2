@@ -40,7 +40,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.proshakib.sensipro.R
 import com.example.ui.theme.CritRed
 import com.example.ui.theme.CyberMint
 import com.example.ui.theme.ElectricBlue

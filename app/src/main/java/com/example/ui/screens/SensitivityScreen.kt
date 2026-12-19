@@ -65,6 +65,7 @@ import com.example.engine.Scope
 import com.example.engine.WeaponPresets
 import com.example.model.fmt
 import com.example.ui.components.DeveloperAboutCard
+import com.example.ui.components.ExplanationCard
 import com.example.ui.components.ScanLockedGateCard
 import com.example.ui.components.TelemetryCard
 import com.example.ui.components.WorkflowStageStepper
@@ -448,6 +449,12 @@ fun SensitivityScreen(
                     }
                 }
             }
+        }
+
+        item {
+            ExplanationCard(
+                explanations = state.explanations
+            )
         }
 
         // 7. Developer Information & Support (PART 14)

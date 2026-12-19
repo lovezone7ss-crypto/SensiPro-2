@@ -88,6 +88,7 @@ import com.example.ui.theme.PureBlack
 import com.example.ui.theme.SensiProTheme
 import com.example.ui.theme.SurfaceGraphite
 import com.example.viewmodel.SensiProViewModel
+import com.proshakib.sensipro.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch

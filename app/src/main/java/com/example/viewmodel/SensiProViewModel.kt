@@ -103,7 +103,9 @@ data class SensiProUiState(
     val syncStatus: CloudSyncStatus = CloudSyncStatus(),
     val busyMessage: String? = null,
     val isFrameProbeActive: Boolean = false,
-    val scanWarning: String? = null
+    val scanWarning: String? = null,
+    val explanations: List<com.example.engine.ScopeExplanation> = emptyList(),
+    val gripSurvey: com.example.engine.GripSurveyAnswers = com.example.engine.GripSurveyAnswers()
 ) {
     val isBusy: Boolean
         get() = busyMessage != null ||
@@ -165,6 +167,7 @@ class SensiProViewModel(
         val game = store.game(userId)
         val weaponIds = store.selectedWeaponIds(userId)
         val focused = WeaponPresets.byId(weaponIds.firstOrNull())
+        val grip = store.gripSurvey(userId) ?: com.example.engine.GripSurveyAnswers()
         _uiState.update {
             it.copy(
                 stage = CalibrationStage.SCAN_REQUIRED,
@@ -173,6 +176,7 @@ class SensiProViewModel(
                 selectedWeaponIds = weaponIds,
                 focusedWeapon = focused,
                 dpiBaseline = store.dpiBaseline(userId),
+                gripSurvey = grip,
                 recommendation = null
             )
         }
@@ -890,6 +894,16 @@ class SensiProViewModel(
         }
     }
 
+    fun saveGripSurvey(answers: com.example.engine.GripSurveyAnswers) {
+        store.setGripSurvey(answers, userId)
+        _uiState.update { state ->
+            recomputeDerived(state.copy(gripSurvey = answers))
+        }
+        if (!isGuest) {
+            viewModelScope.launch { syncCloudNow(silent = true) }
+        }
+    }
+
     fun focusWeapon(weapon: WeaponPreset) {
         _uiState.update { it.copy(focusedWeapon = weapon) }
     }
@@ -1215,6 +1229,21 @@ class SensiProViewModel(
             appendLine("Weapons: $weaponSummary")
             appendLine("${state.game.label} • ${state.style.label} (v${state.activeVersion?.versionNumber ?: 1}, 0–200 Scale)")
             Scope.values().forEach { appendLine("${it.label}: ${rec.values[it]}/200") }
+            appendLine()
+            appendLine("---- JSON export ----")
+            appendLine("{")
+            appendLine("  \"device\": \"${hw.manufacturer} ${hw.model}\",")
+            appendLine("  \"game\": \"${state.game.id}\",")
+            appendLine("  \"style\": \"${state.style.name}\",")
+            appendLine("  \"version\": ${state.activeVersion?.versionNumber ?: 1},")
+            appendLine("  \"values\": {")
+            val scopes = Scope.values()
+            scopes.forEachIndexed { idx, sc ->
+                val comma = if (idx < scopes.size - 1) "," else ""
+                appendLine("    \"${sc.name}\": ${rec.values[sc]}$comma")
+            }
+            appendLine("  }")
+            appendLine("}")
         }.trim()
     }
 
@@ -1224,7 +1253,8 @@ class SensiProViewModel(
         style: PlayStyle,
         game: GameProfile,
         selectedWeapons: List<WeaponPreset>,
-        activeAdaptiveVersion: SensitivityVersionEntity?
+        activeAdaptiveVersion: SensitivityVersionEntity?,
+        adaptiveFallbackOverride: SensiSet? = null
     ): Recommendation {
         val d = lv?.display
         val inputs = SensiInputs(
@@ -1239,8 +1269,9 @@ class SensiProViewModel(
             jankPercent = frame?.jankPercent,
             thermalStatus = lv?.thermal?.status ?: -1
         )
-        val adaptiveSet = if (style == PlayStyle.CUSTOM_TUNED && activeAdaptiveVersion != null) {
-            SensiSet(
+        val adaptiveSet: SensiSet? = when {
+            style != PlayStyle.CUSTOM_TUNED -> null
+            activeAdaptiveVersion != null -> SensiSet(
                 mapOf(
                     Scope.GENERAL to activeAdaptiveVersion.general,
                     Scope.RED_DOT to activeAdaptiveVersion.redDot,
@@ -1250,7 +1281,13 @@ class SensiProViewModel(
                     Scope.FREE_LOOK to activeAdaptiveVersion.freeLook
                 )
             )
-        } else null
+            adaptiveFallbackOverride != null -> adaptiveFallbackOverride
+            else -> null
+        }
+
+        val gripOffset = com.example.engine.GripBias.totalOffsetPoints(
+            _uiState.value.gripSurvey
+        )
 
         return SensiEngine.recommend(
             inputs = inputs,
@@ -1258,7 +1295,8 @@ class SensiProViewModel(
             limits = game.limits,
             selectedWeapons = selectedWeapons,
             adaptiveOverride = adaptiveSet,
-            cfg = config
+            cfg = config,
+            gripOffsetPoints = gripOffset
         )
     }
 
@@ -1293,6 +1331,13 @@ class SensiProViewModel(
             missingPermissions = state.permissionState?.missingOptionalNames.orEmpty()
         )
 
+        val activeAdaptive = state.versions.firstOrNull { it.isActive }
+        val fallbackAdaptiveOverride = if (activeAdaptive != null) {
+            null
+        } else if (state.style == PlayStyle.CUSTOM_TUNED && state.lastRecalibrationOutcome != null) {
+            state.lastRecalibrationOutcome.nextValues
+        } else null
+
         val rec = if (state.stage == CalibrationStage.SENSITIVITY_READY) {
             computeRecommendation(
                 lv = lv,
@@ -1300,7 +1345,8 @@ class SensiProViewModel(
                 style = state.style,
                 game = state.game,
                 selectedWeapons = state.selectedWeapons,
-                activeAdaptiveVersion = state.versions.firstOrNull { it.isActive }
+                activeAdaptiveVersion = activeAdaptive,
+                adaptiveFallbackOverride = fallbackAdaptiveOverride
             )
         } else {
             null
@@ -1321,11 +1367,44 @@ class SensiProViewModel(
             DpiCompare.compare(baseline, nowSnap)
         } else null
 
+        val explanations = if (rec != null && state.stage == CalibrationStage.SENSITIVITY_READY) {
+            val d = lv?.display
+            val inputs = SensiInputs(
+                dpi = d?.densityDpi,
+                widthPx = d?.widthPx,
+                heightPx = d?.heightPx,
+                displayDensity = d?.density,
+                availRamMb = lv?.ram?.availMb,
+                totalRamMb = lv?.ram?.totalMb,
+                lowMemory = lv?.ram?.lowMemory ?: false,
+                refreshHz = d?.refreshHz,
+                jankPercent = state.frameStats?.jankPercent,
+                thermalStatus = lv?.thermal?.status ?: -1
+            )
+            val activeVer = state.versions.firstOrNull { it.isActive }
+            val summary = activeVer?.let {
+                com.example.engine.SensitivityVersionEntitySummary(
+                    versionNumber = it.versionNumber,
+                    statusLabel = it.statusLabel,
+                    summaryNote = it.summaryNote,
+                    conflictNote = it.conflictNote
+                )
+            }
+            com.example.engine.ExplanationEngine.explain(
+                recommendation = rec,
+                inputs = inputs,
+                style = state.style,
+                selectedWeapons = state.selectedWeapons,
+                activeVersion = summary
+            )
+        } else emptyList()
+
         return state.copy(
             report = report,
             accuracyReport = accuracy,
             recommendation = rec,
-            dpiComparison = comparison
+            dpiComparison = comparison,
+            explanations = explanations
         )
     }
 

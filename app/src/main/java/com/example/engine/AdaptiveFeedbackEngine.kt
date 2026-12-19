@@ -15,25 +15,26 @@ enum class GameplayProblem(
     val number: Int,
     val category: ProblemCategory,
     val titleEn: String,
-    val subtitleBn: String
+    val subtitleBn: String,
+    val affectedScopesHint: String
 ) {
     // 1. Drag and Movement Problems
-    DRAG_TOO_FAST(1, ProblemCategory.DRAG_AND_MOVEMENT, "Drag Too Fast", "ড্রাগ অতিরিক্ত দ্রুত হচ্ছে।"),
-    DRAG_TOO_SLOW(2, ProblemCategory.DRAG_AND_MOVEMENT, "Drag Too Slow", "ড্রাগ প্রয়োজনের তুলনায় ধীর।"),
-    OVER_DRAG(3, ProblemCategory.DRAG_AND_MOVEMENT, "Over-Drag", "টার্গেট অতিক্রম করে চলে যাচ্ছে।"),
-    UNDER_DRAG(4, ProblemCategory.DRAG_AND_MOVEMENT, "Under-Drag", "টার্গেট পর্যন্ত ঠিকমতো পৌঁছাচ্ছে না।"),
+    DRAG_TOO_FAST(1, ProblemCategory.DRAG_AND_MOVEMENT, "Drag Too Fast", "ড্রাগ অতিরিক্ত দ্রুত হচ্ছে।", "General, Red Dot, Free Look (↓)"),
+    DRAG_TOO_SLOW(2, ProblemCategory.DRAG_AND_MOVEMENT, "Drag Too Slow", "ড্রাগ প্রয়োজনের তুলনায় ধীর।", "General, Red Dot, Free Look (↑)"),
+    OVER_DRAG(3, ProblemCategory.DRAG_AND_MOVEMENT, "Over-Drag", "টার্গেট অতিক্রম করে চলে যাচ্ছে।", "General, Red Dot, 2x Scope (↓)"),
+    UNDER_DRAG(4, ProblemCategory.DRAG_AND_MOVEMENT, "Under-Drag", "টার্গেট পর্যন্ত ঠিকমতো পৌঁছাচ্ছে না।", "General, Red Dot, 2x Scope (↑)"),
 
     // 2. Aim Control Problems
-    AIM_TOO_HIGH(5, ProblemCategory.AIM_CONTROL, "Aim Too High", "Aim অতিরিক্ত উপরে চলে যাচ্ছে।"),
-    AIM_TOO_LOW(6, ProblemCategory.AIM_CONTROL, "Aim Too Low", "Aim নিচে থেকে যাচ্ছে।"),
-    AIM_SHAKING(7, ProblemCategory.AIM_CONTROL, "Aim Shaking", "Aim স্থির থাকছে না।"),
-    AIM_STABILITY_PROBLEM(8, ProblemCategory.AIM_CONTROL, "Aim Stability Problem", "Aim নিয়ন্ত্রণে সমস্যা হচ্ছে।"),
+    AIM_TOO_HIGH(5, ProblemCategory.AIM_CONTROL, "Aim Too High", "Aim অতিরিক্ত উপরে চলে যাচ্ছে।", "General, Red Dot, 2x Scope (↓)"),
+    AIM_TOO_LOW(6, ProblemCategory.AIM_CONTROL, "Aim Too Low", "Aim নিচে থেকে যাচ্ছে।", "General, Red Dot, 2x Scope (↑)"),
+    AIM_SHAKING(7, ProblemCategory.AIM_CONTROL, "Aim Shaking", "Aim স্থির থাকছে না।", "General, Red Dot, 2x & 4x (↓)"),
+    AIM_STABILITY_PROBLEM(8, ProblemCategory.AIM_CONTROL, "Aim Stability Problem", "Aim নিয়ন্ত্রণে সমস্যা হচ্ছে।", "Red Dot, 2x, 4x & Sniper (↓)"),
 
     // 3. Sensitivity and Accuracy Problems
-    SENSITIVITY_TOO_HIGH(9, ProblemCategory.SENSITIVITY_ACCURACY, "Sensitivity Too High", "Sensitivity বেশি মনে হচ্ছে।"),
-    SENSITIVITY_TOO_LOW(10, ProblemCategory.SENSITIVITY_ACCURACY, "Sensitivity Too Low", "Sensitivity কম মনে হচ্ছে।"),
-    INCONSISTENT_ACCURACY(11, ProblemCategory.SENSITIVITY_ACCURACY, "Inconsistent Accuracy", "Accuracy স্থির থাকছে না।"),
-    DIFFICULTY_TRACKING_TARGET(12, ProblemCategory.SENSITIVITY_ACCURACY, "Difficulty Tracking Target", "চলমান টার্গেট অনুসরণ করতে সমস্যা হচ্ছে।");
+    SENSITIVITY_TOO_HIGH(9, ProblemCategory.SENSITIVITY_ACCURACY, "Sensitivity Too High", "Sensitivity বেশি মনে হচ্ছে।", "All 6 Scopes (↓)"),
+    SENSITIVITY_TOO_LOW(10, ProblemCategory.SENSITIVITY_ACCURACY, "Sensitivity Too Low", "Sensitivity কম মনে হচ্ছে।", "All 6 Scopes (↑)"),
+    INCONSISTENT_ACCURACY(11, ProblemCategory.SENSITIVITY_ACCURACY, "Inconsistent Accuracy", "Accuracy স্থির থাকছে না।", "Red Dot, 2x & 4x (↓ weapon-weighted)"),
+    DIFFICULTY_TRACKING_TARGET(12, ProblemCategory.SENSITIVITY_ACCURACY, "Difficulty Tracking Target", "চলমান টার্গেট অনুসরণ করতে সমস্যা হচ্ছে।", "General, Red Dot, 2x & 4x (adaptive)");
 
     val displayLabel: String
         get() = "$number. $titleEn — $subtitleBn"
@@ -214,6 +215,17 @@ object AdaptiveFeedbackEngine {
         val oscillationScale = if (flippedFromLast) 0.6 else 1.0
 
         val conflictScale = if (anyConflict) 0.5 else 1.0
+
+        // Drift guard: gently pull back toward systemBaseline after repeated recalibrations
+        val baselineAnchorStrength = if (input.previousVersionNumber >= 3) 0.15 else 0.0
+        if (baselineAnchorStrength > 0.0) {
+            Scope.values().forEach { sc ->
+                val current = input.previousValues[sc]
+                val baseline = input.systemBaseline[sc]
+                val pull = (baseline - current) * baselineAnchorStrength
+                rawDeltas[sc] = (rawDeltas[sc] ?: 0.0) + pull
+            }
+        }
 
         val finalDeltas = mutableMapOf<Scope, Int>()
         val nextValuesMap = mutableMapOf<Scope, Int>()
