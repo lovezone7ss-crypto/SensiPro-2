@@ -458,6 +458,10 @@ fun SensiProApp(
                                     onToggleWeapon = viewModel::toggleWeaponSelection,
                                     onSelectAllWeapons = viewModel::selectAllWeapons,
                                     onFocusWeapon = viewModel::focusWeapon,
+                                    onToggleWeaponFeedback = viewModel::toggleWeaponFeedbackProblem,
+                                    onApplyWeaponFeedback = viewModel::applyWeaponFeedback,
+                                    onClearWeaponFeedback = viewModel::clearWeaponFeedback,
+                                    onToggleWeaponFeedbackDrawer = viewModel::toggleWeaponFeedbackDrawer,
                                     onGoToScan = { currentTab = SensiTab.SCAN },
                                     onStartScanNow = {
                                         currentTab = SensiTab.SCAN

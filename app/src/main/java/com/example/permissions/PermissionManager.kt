@@ -46,7 +46,10 @@ data class PermissionCenterState(
     val missingOptionalNames: List<String>,
     val notificationsReady: Boolean,
     val needsRuntimePromptForNotifications: Boolean,
-    val summaryBadge: String
+    val summaryBadge: String,
+    val notificationGranted: Boolean = false,
+    val batteryOptimizationIgnored: Boolean = false,
+    val packageVisibilityReady: Boolean = true
 )
 
 object PermissionManager {
@@ -182,7 +185,10 @@ object PermissionManager {
             missingOptionalNames = missingOptional,
             notificationsReady = notifStatus == PermissionStatus.ALLOWED,
             needsRuntimePromptForNotifications = canPromptNotif,
-            summaryBadge = badge
+            summaryBadge = badge,
+            notificationGranted = notifStatus == PermissionStatus.ALLOWED,
+            batteryOptimizationIgnored = ignoringBatteryOpt,
+            packageVisibilityReady = true
         )
     }
 

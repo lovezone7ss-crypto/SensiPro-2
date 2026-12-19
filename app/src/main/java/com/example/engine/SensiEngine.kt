@@ -245,13 +245,21 @@ object SensiEngine {
         )
 
         val weaponBlended = if (selectedWeapons.isNotEmpty()) {
+            // WeaponCategory only defines SMG_AR and PLAYSTYLE_ONE_TAP (no separate AR/SMG/SNIPER/MARKSMAN/SHOTGUN/PISTOL enums).
+            // Semantic mapping: SMG_AR -> 1.0, PLAYSTYLE_ONE_TAP (pistols/marksman/shotguns) -> 0.85.
+            val categoryWeights = selectedWeapons.associate { w ->
+                w.id to when (w.category) {
+                    WeaponCategory.SMG_AR -> 1.0
+                    WeaponCategory.PLAYSTYLE_ONE_TAP -> 0.85
+                }
+            }
+            val totalWeight = categoryWeights.values.sum().takeIf { it > 0.0 } ?: 1.0
             SensiSet(
                 Scope.values().associateWith { sc ->
-                    val avgOffset = selectedWeapons
-                        .map { it.offsetsFromBase[sc] ?: 0 }
-                        .average()
-                        .roundToInt()
-                    limits.clamp(systemValues[sc] + (avgOffset * 0.55).roundToInt())
+                    val weightedAvg = selectedWeapons.sumOf { w ->
+                        (w.offsetsFromBase[sc] ?: 0) * categoryWeights.getValue(w.id)
+                    } / totalWeight
+                    limits.clamp(systemValues[sc] + (weightedAvg * 0.55).roundToInt())
                 }
             )
         } else {
@@ -280,5 +288,30 @@ object SensiEngine {
             confidencePercent = confidence,
             origin = origin
         )
+    }
+}
+
+object WeaponDpiBinder {
+    fun boundDpi(
+        deviceDpi: Int,
+        selectedWeapons: List<WeaponPreset>,
+        limits: SensiLimits = SensiLimits(0, 200)
+    ): Int {
+        if (deviceDpi <= 0) return deviceDpi
+        if (selectedWeapons.isEmpty()) return deviceDpi
+        // WeaponCategory only defines SMG_AR and PLAYSTYLE_ONE_TAP (no separate AR/SMG/SNIPER/MARKSMAN/SHOTGUN/PISTOL enums).
+        // Semantic mapping: SMG_AR -> 1.0, PLAYSTYLE_ONE_TAP (pistols/marksman/shotguns) -> 0.85.
+        val categoryWeights = selectedWeapons.associate { w ->
+            w.id to when (w.category) {
+                WeaponCategory.SMG_AR -> 1.0
+                WeaponCategory.PLAYSTYLE_ONE_TAP -> 0.85
+            }
+        }
+        val total = categoryWeights.values.sum().takeIf { it > 0.0 } ?: 1.0
+        val generalOffset = selectedWeapons.sumOf { w ->
+            (w.offsetsFromBase[Scope.GENERAL] ?: 0) * categoryWeights.getValue(w.id)
+        } / total
+        val dpiDelta = (generalOffset * 0.6).toInt()
+        return (deviceDpi + dpiDelta).coerceIn(200, 900)
     }
 }

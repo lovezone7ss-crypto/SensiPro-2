@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.engine.ChipsetFamily
 import com.example.model.Severity
 import com.example.model.Status
 import com.example.model.fmt
@@ -303,9 +304,55 @@ fun ScanDiagnosticsScreen(
                     TelemetryRow("Display Resolution", "${lv.display.widthPx} × ${lv.display.heightPx}", Status.AVAILABLE)
                     TelemetryRow("Display DPI", "${lv.display.densityDpi} DPI", Status.AVAILABLE)
                     TelemetryRow("Refresh Rate", "${fmt("%.0f", lv.display.refreshHz)} Hz", Status.MEASURED)
-                    val csName = hw.cpu.chipset.marketingName ?: hw.cpu.chipset.rawCode ?: "Unavailable"
-                    TelemetryRow("Processor", csName, if (hw.cpu.chipset.marketingName != null) Status.ESTIMATED else Status.AVAILABLE)
+                    val chipset = state.hardware?.cpu?.chipset
+                    val chipsetDisplay = when {
+                        chipset == null -> "Not available"
+                        !chipset.marketingName.isNullOrBlank() ->
+                            "${chipset.marketingName} (${chipset.rawCode ?: chipset.family.label})"
+                        !chipset.rawCode.isNullOrBlank() ->
+                            "${chipset.rawCode} (${chipset.family.label})"
+                        else -> chipset.family.label
+                    }
+                    val chipsetNote = if (chipset != null && chipset.tierScore != null && chipset.nameFromTable) {
+                        "Tier ${chipset.tierScore}/100 (estimated from name lookup)"
+                    } else null
+                    TelemetryRow(
+                        label = "Processor / Chipset",
+                        value = chipsetDisplay,
+                        status = if (chipset != null && chipsetDisplay != "Not available") Status.AVAILABLE else Status.NOT_AVAILABLE,
+                        note = chipsetNote
+                    )
                     TelemetryRow("Available Memory", "${lv.ram.availMb} MB / ${lv.ram.totalMb} MB", Status.MEASURED)
+                    val thermal = state.live?.thermal
+                    val thermalStatusLabel = when (thermal?.status) {
+                        0 -> "Normal"
+                        1 -> "Light"
+                        2 -> "Moderate"
+                        3 -> "Severe (throttling)"
+                        4 -> "Critical"
+                        5 -> "Emergency"
+                        6 -> "Shutdown"
+                        else -> "Not available"
+                    }
+                    val thermalHeadroom = thermal?.headroom?.value
+                    val thermalNote = if (thermalHeadroom != null) {
+                        "Headroom ${fmt("%.2f", thermalHeadroom)} (1.0 = severe limit)"
+                    } else thermal?.headroom?.note
+                    TelemetryRow(
+                        label = "Thermal Status",
+                        value = thermalStatusLabel,
+                        status = if (thermal != null && thermal.status >= 0) Status.MEASURED else Status.NOT_AVAILABLE,
+                        note = thermalNote
+                    )
+                    val batteryTemp = state.live?.battery?.tempC?.value
+                    if (batteryTemp != null) {
+                        TelemetryRow(
+                            label = "Battery Temperature",
+                            value = fmt("%.1f°C", batteryTemp),
+                            status = Status.AVAILABLE,
+                            note = if (batteryTemp >= 42f) "Warm — avoid charging while playing" else null
+                        )
+                    }
                 }
             }
 

@@ -77,4 +77,13 @@ class ProfileStore(context: Context) {
     fun setGripSurvey(answers: GripSurveyAnswers, userId: String? = null) {
         p.edit().putString(scopedKey(userId, "grip_survey"), answers.encode()).apply()
     }
+
+    fun weaponFeedback(userId: String? = null): Set<String> {
+        val raw = p.getString(scopedKey(userId, "weapon_feedback_ids"), null) ?: return emptySet()
+        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun setWeaponFeedback(ids: Set<String>, userId: String? = null) {
+        p.edit().putString(scopedKey(userId, "weapon_feedback_ids"), ids.joinToString(",")).apply()
+    }
 }

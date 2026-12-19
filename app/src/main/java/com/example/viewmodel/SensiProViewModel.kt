@@ -94,6 +94,10 @@ data class SensiProUiState(
     val versions: List<SensitivityVersionEntity> = emptyList(),
     val historyEntries: List<SensitivityHistoryEntity> = emptyList(),
     val selectedFeedbackProblems: Set<GameplayProblem> = emptySet(),
+    val weaponFeedbackProblems: Set<GameplayProblem> = emptySet(),
+    val weaponFeedbackOutcome: com.example.engine.WeaponFeedbackOutcome? = null,
+    val weaponAdjustedSensi: SensiSet? = null,
+    val weaponFeedbackDrawerOpen: Boolean = false,
     val feedbackErrorMessage: String? = null,
     val lastRecalibrationOutcome: RecalibrationOutcome? = null,
     val dpiBaseline: DpiSnapshot? = null,
@@ -168,6 +172,10 @@ class SensiProViewModel(
         val weaponIds = store.selectedWeaponIds(userId)
         val focused = WeaponPresets.byId(weaponIds.firstOrNull())
         val grip = store.gripSurvey(userId) ?: com.example.engine.GripSurveyAnswers()
+        val storedWeaponFbIds = store.weaponFeedback(userId)
+        val weaponFbSet = storedWeaponFbIds.mapNotNull { id ->
+            GameplayProblem.values().firstOrNull { it.name == id }
+        }.toSet()
         _uiState.update {
             it.copy(
                 stage = CalibrationStage.SCAN_REQUIRED,
@@ -177,6 +185,7 @@ class SensiProViewModel(
                 focusedWeapon = focused,
                 dpiBaseline = store.dpiBaseline(userId),
                 gripSurvey = grip,
+                weaponFeedbackProblems = weaponFbSet,
                 recommendation = null
             )
         }
@@ -870,14 +879,23 @@ class SensiProViewModel(
         } else {
             current + weapon.id
         }
+        val nextFocused = if (weapon.id in next) {
+            weapon
+        } else {
+            val prevFocus = _uiState.value.focusedWeapon
+            WeaponPresets.all.firstOrNull { it.id == prevFocus.id && it.id in next }
+                ?: WeaponPresets.all.firstOrNull { it.id in next }
+                ?: _uiState.value.focusedWeapon
+        }
         store.setSelectedWeaponIds(next, userId)
         _uiState.update { state ->
-            recomputeDerived(
-                state.copy(
-                    selectedWeaponIds = next,
-                    focusedWeapon = weapon
-                )
+            val updated = state.copy(
+                selectedWeaponIds = next,
+                focusedWeapon = nextFocused,
+                weaponAdjustedSensi = null,
+                weaponFeedbackOutcome = null
             )
+            recomputeDerived(updated)
         }
     }
 
@@ -885,12 +903,15 @@ class SensiProViewModel(
         val allIds = WeaponPresets.all.map { it.id }.toSet()
         store.setSelectedWeaponIds(allIds, userId)
         _uiState.update { state ->
-            recomputeDerived(
-                state.copy(
-                    selectedWeaponIds = allIds,
-                    focusedWeapon = state.focusedWeapon
-                )
+            val focused = if (state.focusedWeapon.id in allIds) state.focusedWeapon
+            else WeaponPresets.all.first()
+            val updated = state.copy(
+                selectedWeaponIds = allIds,
+                focusedWeapon = focused,
+                weaponAdjustedSensi = null,
+                weaponFeedbackOutcome = null
             )
+            recomputeDerived(updated)
         }
     }
 
@@ -905,7 +926,16 @@ class SensiProViewModel(
     }
 
     fun focusWeapon(weapon: WeaponPreset) {
-        _uiState.update { it.copy(focusedWeapon = weapon) }
+        val selected = _uiState.value.selectedWeaponIds
+        if (weapon.id !in selected) return
+        _uiState.update { state ->
+            val updated = state.copy(
+                focusedWeapon = weapon,
+                weaponAdjustedSensi = null,
+                weaponFeedbackOutcome = null
+            )
+            recomputeDerived(updated)
+        }
     }
 
     // -------- Multi-Select Gameplay Feedback (PART 11) --------
@@ -917,6 +947,53 @@ class SensiProViewModel(
                 selectedFeedbackProblems = next,
                 feedbackErrorMessage = null
             )
+        }
+    }
+
+    fun openWeaponFeedbackDrawer() {
+        _uiState.update { it.copy(weaponFeedbackDrawerOpen = true) }
+    }
+
+    fun closeWeaponFeedbackDrawer() {
+        _uiState.update { it.copy(weaponFeedbackDrawerOpen = false) }
+    }
+
+    fun toggleWeaponFeedbackDrawer() {
+        _uiState.update { it.copy(weaponFeedbackDrawerOpen = !it.weaponFeedbackDrawerOpen) }
+    }
+
+    fun applyWeaponFeedback() {
+        _uiState.update { state ->
+            val rebuilt = recomputeDerived(state)
+            rebuilt.copy(weaponFeedbackDrawerOpen = false)
+        }
+    }
+
+    fun toggleWeaponFeedbackProblem(problem: GameplayProblem) {
+        _uiState.update { state ->
+            val current = state.weaponFeedbackProblems
+            val next = if (problem in current) current - problem else current + problem
+            store.setWeaponFeedback(next.map { it.name }.toSet(), userId)
+            val updated = state.copy(
+                weaponFeedbackProblems = next,
+                weaponFeedbackOutcome = null,
+                weaponAdjustedSensi = null,
+                weaponFeedbackDrawerOpen = true
+            )
+            recomputeDerived(updated)
+        }
+    }
+
+    fun clearWeaponFeedback() {
+        store.setWeaponFeedback(emptySet(), userId)
+        _uiState.update { state ->
+            val cleared = state.copy(
+                weaponFeedbackProblems = emptySet(),
+                weaponFeedbackOutcome = null,
+                weaponAdjustedSensi = null,
+                weaponFeedbackDrawerOpen = false
+            )
+            recomputeDerived(cleared)
         }
     }
 
@@ -1399,12 +1476,33 @@ class SensiProViewModel(
             )
         } else emptyList()
 
+        val rebuiltSelectedWeapons: List<WeaponPreset> = state.selectedWeaponIds
+            .mapNotNull { id -> WeaponPresets.all.firstOrNull { it.id == id } }
+        val weaponsForFeedback: List<WeaponPreset> =
+            rebuiltSelectedWeapons.ifEmpty { listOfNotNull(state.focusedWeapon) }
+
+        val weaponOutcome: com.example.engine.WeaponFeedbackOutcome? =
+            if (rec != null && state.weaponFeedbackProblems.isNotEmpty() && weaponsForFeedback.isNotEmpty()) {
+                com.example.engine.WeaponFeedbackEngine.apply(
+                    com.example.engine.WeaponFeedbackInput(
+                        selectedProblems = state.weaponFeedbackProblems,
+                        baseValues = rec.values,
+                        selectedWeapons = weaponsForFeedback,
+                        limits = state.game.limits
+                    )
+                )
+            } else null
+
+        val weaponAdjustedSensi: SensiSet? = weaponOutcome?.weaponAdjustedValues
+
         return state.copy(
             report = report,
             accuracyReport = accuracy,
             recommendation = rec,
             dpiComparison = comparison,
-            explanations = explanations
+            explanations = explanations,
+            weaponFeedbackOutcome = weaponOutcome,
+            weaponAdjustedSensi = weaponAdjustedSensi
         )
     }
 

@@ -63,6 +63,7 @@ import com.example.permissions.PermissionKey
 import com.example.permissions.PermissionManager
 import com.example.permissions.PermissionStatus
 import com.example.ui.components.DeveloperAboutCard
+import com.example.ui.components.PermissionsStatusCard
 import com.example.ui.components.TelemetryCard
 import com.example.ui.theme.CritRed
 import com.example.ui.theme.CyberMint
@@ -463,6 +464,13 @@ fun ComparisonScreen(
                     else "Complete Device Scan to Share Setup"
                 )
             }
+        }
+
+        item {
+            PermissionsStatusCard(
+                permissionState = state.permissionState,
+                onRefresh = onRefreshPermissions
+            )
         }
     }
 }
