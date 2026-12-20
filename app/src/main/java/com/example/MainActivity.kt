@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.AdsClick
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -84,6 +83,7 @@ import com.example.model.fmt
 import com.example.permissions.NotificationHelper
 import com.example.scanner.CalibrationStage
 import com.example.ui.components.SensiProTopBar
+import com.example.ui.components.rememberHapticClick
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ComparisonScreen
 import com.example.ui.screens.FeedbackScreen
@@ -94,11 +94,9 @@ import com.example.ui.screens.WeaponsScreen
 import com.example.ui.theme.CyberMint
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.OutlineSubtle
-import com.example.ui.theme.PureBlack
-import com.example.ui.theme.SensiProTheme
 import com.example.ui.theme.SurfaceGraphite
-import com.example.viewmodel.SensiProViewModel
+import com.example.ui.theme.SensiProTheme
+import com.google.firebase.auth.FirebaseUser
 import com.proshakib.sensipro.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -158,10 +156,9 @@ fun AppRoot() {
         }
     }
 
-    // Monitor external FirebaseAuth sign-out only while inside an active Google session
     LaunchedEffect(session) {
         if (session is SensiSession.Google) {
-            authManager.authStateFlow().collectLatest <FirebaseUser?> { fBuser ->
+            authManager.authStateFlow().collectLatest { fbUser: FirebaseUser? ->
                 if (fbUser == null && session is SensiSession.Google) {
                     sessionManager.clearSession()
                     session = SensiSession.Unauthenticated
@@ -277,6 +274,7 @@ fun SensiProApp(
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
+    val tabHaptic = rememberHapticClick()
 
     var currentTab by rememberSaveable {
         mutableStateOf(if (state.isSensitivityUnlocked) SensiTab.SENSI else SensiTab.SCAN)
@@ -392,7 +390,10 @@ fun SensiProApp(
                                 val selected = currentTab == tab
                                 NavigationBarItem(
                                     selected = selected,
-                                    onClick = { currentTab = tab },
+                                    onClick = {
+                                        tabHaptic()
+                                        currentTab = tab
+                                    },
                                     icon = {
                                         Box(
                                             modifier = if (selected) {
@@ -450,7 +451,10 @@ fun SensiProApp(
                                 val selected = currentTab == tab
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = { currentTab = tab },
+                                    onClick = {
+                                        tabHaptic()
+                                        currentTab = tab
+                                    },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
