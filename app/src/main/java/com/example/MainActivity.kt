@@ -161,7 +161,7 @@ fun AppRoot() {
     // Monitor external FirebaseAuth sign-out only while inside an active Google session
     LaunchedEffect(session) {
         if (session is SensiSession.Google) {
-            authManager.authStateFlow().collectLatest { fbUser ->
+            authManager.authStateFlow().collectLatest { fBuser: FirebaseUser?
                 if (fbUser == null && session is SensiSession.Google) {
                     sessionManager.clearSession()
                     session = SensiSession.Unauthenticated
