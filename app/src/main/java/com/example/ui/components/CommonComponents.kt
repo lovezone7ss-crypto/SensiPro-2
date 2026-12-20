@@ -67,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -100,10 +101,12 @@ import com.example.ui.theme.AvailableBlue
 import com.example.ui.theme.CritRed
 import com.example.ui.theme.CyberMint
 import com.example.ui.theme.CyberMintDark
+import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GlassBorder
 import com.example.ui.theme.GoodGreen
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.NumericStyle
 import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.RestrictedOrange
@@ -170,12 +173,37 @@ fun SensiProTopBar(
         stage == CalibrationStage.VALIDATING_SCAN ||
         stage == CalibrationStage.ANALYZING_DEVICE
 
-    Surface(
+    val barShape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
+    val pillAccent = if (stage == CalibrationStage.SENSITIVITY_READY) ElectricCyan else accent
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("sensipro_top_bar"),
-        color = ObsidianDeep,
-        border = BorderStroke(1.dp, OutlineSubtle.copy(alpha = 0.65f))
+            .shadow(
+                elevation = 12.dp,
+                shape = barShape,
+                ambientColor = ElectricCyan.copy(alpha = 0.35f),
+                spotColor = ElectricBlue.copy(alpha = 0.35f)
+            )
+            .clip(barShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0A121B), Color(0xFF070C14))
+                ),
+                barShape
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        ElectricBlue.copy(alpha = 0.30f),
+                        ElectricCyan.copy(alpha = 0.50f),
+                        CyberMint.copy(alpha = 0.30f)
+                    )
+                ),
+                shape = barShape
+            )
+            .testTag("sensipro_top_bar")
     ) {
         Row(
             modifier = Modifier
@@ -191,8 +219,15 @@ fun SensiProTopBar(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = SurfaceElevated,
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-                    modifier = Modifier.size(40.dp)
+                    border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = RoundedCornerShape(12.dp),
+                            ambientColor = ElectricBlue.copy(alpha = 0.55f),
+                            spotColor = ElectricCyan.copy(alpha = 0.65f)
+                        )
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.sensipro_logo_v2_1797424577375),
@@ -213,21 +248,36 @@ fun SensiProTopBar(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFF2979FF).copy(alpha = 0.18f)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            ElectricBlue.copy(alpha = 0.35f),
+                                            ElectricCyan.copy(alpha = 0.35f)
+                                        )
+                                    ),
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = ElectricCyan.copy(alpha = 0.55f),
+                                    shape = RoundedCornerShape(999.dp)
+                                )
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = "FREE",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = CyberMint,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                fontWeight = FontWeight.Bold,
+                                color = CyberMint
                             )
                         }
                     }
                     Text(
                         text = deviceSpecLine,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.merge(NumericStyle),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -236,11 +286,31 @@ fun SensiProTopBar(
             }
 
             Spacer(Modifier.width(8.dp))
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = accent.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-                modifier = Modifier.testTag("stage_status_pill")
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            if (stage == CalibrationStage.SENSITIVITY_READY) {
+                                listOf(
+                                    ElectricBlue.copy(alpha = 0.30f),
+                                    ElectricCyan.copy(alpha = 0.30f)
+                                )
+                            } else {
+                                listOf(
+                                    accent.copy(alpha = 0.22f),
+                                    accent.copy(alpha = 0.14f)
+                                )
+                            }
+                        ),
+                        RoundedCornerShape(999.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = pillAccent.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(999.dp)
+                    )
+                    .testTag("stage_status_pill")
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -265,7 +335,7 @@ fun SensiProTopBar(
                             CalibrationStage.SENSITIVITY_READY -> "CALIBRATED"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = accent,
+                        color = if (stage == CalibrationStage.SENSITIVITY_READY) CyberMint else accent,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1000,12 +1070,50 @@ fun TelemetryCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = SurfaceGraphite),
-        border = BorderStroke(1.dp, OutlineSubtle)
+    val cardShape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 10.dp,
+                shape = cardShape,
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = accentColor.copy(alpha = 0.32f)
+            )
+            .clip(cardShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0D141F), SurfaceGraphite)
+                ),
+                cardShape
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        accentColor.copy(alpha = 0.55f),
+                        OutlineSubtle,
+                        OutlineSubtle
+                    )
+                ),
+                shape = cardShape
+            )
     ) {
+        // Subtle top-edge highlight sheen
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            accentColor.copy(alpha = 0.55f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1015,7 +1123,7 @@ fun TelemetryCard(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = accentColor.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f)),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
                         modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1047,7 +1155,8 @@ fun TelemetryRow(
     status: Status? = null,
     severity: Severity? = null,
     note: String? = null,
-    bigValue: Boolean = false
+    bigValue: Boolean = false,
+    isNumeric: Boolean = false
 ) {
     val valColor = severity?.let { severityColor(it) } ?: MaterialTheme.colorScheme.onSurface
     Row(
@@ -1069,10 +1178,10 @@ fun TelemetryRow(
             modifier = Modifier.weight(1.35f),
             horizontalAlignment = Alignment.End
         ) {
+            val baseValueStyle = if (bigValue) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.bodyMedium
             Text(
                 text = value,
-                style = if (bigValue) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.bodyMedium,
-                fontFamily = if (bigValue) JetBrainsMonoFontFamily else MaterialTheme.typography.bodyMedium.fontFamily,
+                style = if (bigValue || isNumeric) baseValueStyle.merge(NumericStyle) else baseValueStyle,
                 fontWeight = FontWeight.SemiBold,
                 color = valColor,
                 textAlign = TextAlign.End

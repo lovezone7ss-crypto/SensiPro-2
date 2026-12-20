@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +22,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,11 +31,6 @@ import com.example.ui.theme.CyberMint
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.ElectricCyan
 
-/**
- * Wave-gradient dark backdrop matching the Premium Design System reference image.
- * Renders a deep slate base with two flowing blue->cyan->mint wave bands and a
- * faint cyan perimeter glow. Safe to use as a background box in any screen.
- */
 @Composable
 fun PremiumCanvasBackdrop(
     modifier: Modifier = Modifier,
@@ -45,31 +44,17 @@ fun PremiumCanvasBackdrop(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-
-            // Base deep slate gradient
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF04080D),
-                        Color(0xFF071018),
-                        Color(0xFF040A10)
-                    ),
+                    colors = listOf(Color(0xFF04080D), Color(0xFF071018), Color(0xFF040A10)),
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
                 )
             )
-
-            // Upper wave band (blue -> cyan)
             val wave1 = Path().apply {
                 moveTo(0f, h * 0.55f)
-                cubicTo(
-                    w * 0.25f, h * 0.20f,
-                    w * 0.55f, h * 0.85f,
-                    w * 1.0f, h * 0.35f
-                )
-                lineTo(w, h)
-                lineTo(0f, h)
-                close()
+                cubicTo(w * 0.25f, h * 0.20f, w * 0.55f, h * 0.85f, w * 1.0f, h * 0.35f)
+                lineTo(w, h); lineTo(0f, h); close()
             }
             drawPath(
                 path = wave1,
@@ -84,18 +69,10 @@ fun PremiumCanvasBackdrop(
                     end = Offset(w, h)
                 )
             )
-
-            // Lower wave band (cyan -> mint, thinner & softer)
             val wave2 = Path().apply {
                 moveTo(0f, h * 0.75f)
-                cubicTo(
-                    w * 0.30f, h * 0.55f,
-                    w * 0.55f, h * 1.05f,
-                    w * 1.0f, h * 0.65f
-                )
-                lineTo(w, h)
-                lineTo(0f, h)
-                close()
+                cubicTo(w * 0.30f, h * 0.55f, w * 0.55f, h * 1.05f, w * 1.0f, h * 0.65f)
+                lineTo(w, h); lineTo(0f, h); close()
             }
             drawPath(
                 path = wave2,
@@ -110,16 +87,10 @@ fun PremiumCanvasBackdrop(
                     end = Offset(w, h)
                 )
             )
-
-            // Faint cyan rim stroke on top edge to give the glass feel
             drawPath(
                 path = Path().apply {
                     moveTo(0f, h * 0.55f)
-                    cubicTo(
-                        w * 0.25f, h * 0.20f,
-                        w * 0.55f, h * 0.85f,
-                        w * 1.0f, h * 0.35f
-                    )
+                    cubicTo(w * 0.25f, h * 0.20f, w * 0.55f, h * 0.85f, w * 1.0f, h * 0.35f)
                 },
                 brush = Brush.horizontalGradient(
                     colors = listOf(
@@ -132,8 +103,6 @@ fun PremiumCanvasBackdrop(
                 style = Stroke(width = 2f)
             )
         }
-
-        // Perimeter soft border
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -150,15 +119,10 @@ fun PremiumCanvasBackdrop(
                     shape = RoundedCornerShape(20.dp)
                 )
         )
-
         content()
     }
 }
 
-/**
- * Banner wrapper used inside PremiumCanvasBackdrop on the reference image.
- * Shows "Premium Design System" right-aligned, with subtitle.
- */
 @Composable
 fun PremiumDesignBanner(
     modifier: Modifier = Modifier,
@@ -167,37 +131,25 @@ fun PremiumDesignBanner(
     subtitle: String = "Smooth  •  Elegant  •  Professional"
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
         contentAlignment = Alignment.BottomEnd
     ) {
-        androidx.compose.foundation.layout.Column(
-            horizontalAlignment = Alignment.End
-        ) {
+        Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = titleLine1,
                 color = Color.White,
                 fontWeight = FontWeight.Black,
                 fontSize = 26.sp,
-                style = androidx.compose.ui.text.TextStyle(
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    letterSpacing = 0.5.sp
-                )
+                style = TextStyle(fontStyle = FontStyle.Italic, letterSpacing = 0.5.sp)
             )
             Text(
                 text = titleLine2,
                 color = ElectricCyan,
                 fontWeight = FontWeight.Black,
                 fontSize = 30.sp,
-                style = androidx.compose.ui.text.TextStyle(
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    letterSpacing = 0.5.sp
-                )
+                style = TextStyle(fontStyle = FontStyle.Italic, letterSpacing = 0.5.sp)
             )
-            androidx.compose.foundation.layout.Spacer(
-                modifier = Modifier.height(6.dp)
-            )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = subtitle,
                 color = Color(0xFF9AA7B8),

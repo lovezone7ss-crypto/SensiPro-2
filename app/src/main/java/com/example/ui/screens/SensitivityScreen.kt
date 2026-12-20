@@ -75,6 +75,7 @@ import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GoodGreen
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.NumericStyle
 import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.SurfaceElevated
 import com.example.ui.theme.SurfaceGraphite
@@ -387,8 +388,7 @@ fun SensitivityScreen(
                     }
                     Text(
                         text = "${rec.confidencePercent}% Match",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontFamily = JetBrainsMonoFontFamily,
+                        style = MaterialTheme.typography.labelMedium.merge(NumericStyle),
                         color = GoodGreen
                     )
                 }
@@ -524,8 +524,7 @@ private fun SessionStatusHeaderCard(
                         ) {
                             Text(
                                 text = "${state.report.overall.score}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = JetBrainsMonoFontFamily,
+                                style = MaterialTheme.typography.titleMedium.merge(NumericStyle),
                                 fontWeight = FontWeight.Bold,
                                 color = CyberMint
                             )
@@ -608,7 +607,7 @@ private fun DashboardMetricTile(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.merge(NumericStyle),
                 fontWeight = FontWeight.SemiBold,
                 color = accent,
                 maxLines = 2
@@ -650,8 +649,7 @@ private fun ReadOnlyScopeRow(
                 )
                 Text(
                     text = value.toString(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontFamily = JetBrainsMonoFontFamily,
+                    style = MaterialTheme.typography.headlineSmall.merge(NumericStyle),
                     fontWeight = FontWeight.Bold,
                     color = CyberMint
                 )

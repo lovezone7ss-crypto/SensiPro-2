@@ -1,13 +1,11 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,20 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.CritRed
 import com.example.ui.theme.CyberMint
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.OutlineSubtle
-import com.example.ui.theme.WarnAmber
 
-/**
- * Side panel card matching the reference image:
- *  - icon in a rounded tile at the top
- *  - title + subtitle
- *  - gradient PRIMARY button at the bottom ("Open >" or "Go Premium >")
- * Two colorways: SETTINGS (cyan accent) and PREMIUM (gold accent + glow).
- */
 enum class SidePanelStyle { SETTINGS, PREMIUM }
 
 @Composable
@@ -76,12 +65,7 @@ fun PremiumSidePanel(
             )
             .clip(outerShape)
             .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF0D1721),
-                        Color(0xFF070C12)
-                    )
-                ),
+                Brush.verticalGradient(listOf(Color(0xFF0D1721), Color(0xFF070C12))),
                 outerShape
             )
             .border(
@@ -103,18 +87,12 @@ fun PremiumSidePanel(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Icon in circular tile
             Box(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
                     .background(
-                        Brush.radialGradient(
-                            listOf(
-                                accent.copy(alpha = 0.25f),
-                                Color.Transparent
-                            )
-                        ),
+                        Brush.radialGradient(listOf(accent.copy(alpha = 0.25f), Color.Transparent)),
                         CircleShape
                     )
                     .border(1.5.dp, accent.copy(alpha = 0.85f), CircleShape),
@@ -131,31 +109,26 @@ fun PremiumSidePanel(
                 )
             }
             Text(
-                text = title,
+                title,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = subtitle,
+                subtitle,
                 color = Color(0xFF9AA7B8),
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 lineHeight = 16.sp
             )
             Spacer(Modifier.height(4.dp))
-            // Gradient CTA pill
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(ElectricBlue, ElectricCyan, CyberMint)
-                        )
-                    ),
+                    .background(Brush.horizontalGradient(listOf(ElectricBlue, ElectricCyan, CyberMint))),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

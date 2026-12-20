@@ -301,9 +301,9 @@ fun ScanDiagnosticsScreen(
                 ) {
                     TelemetryRow("Device Model", "${hw.manufacturer} ${hw.model}", Status.AVAILABLE)
                     TelemetryRow("Android Version", "Android ${hw.androidVersion}", Status.AVAILABLE)
-                    TelemetryRow("Display Resolution", "${lv.display.widthPx} × ${lv.display.heightPx}", Status.AVAILABLE)
-                    TelemetryRow("Display DPI", "${lv.display.densityDpi} DPI", Status.AVAILABLE)
-                    TelemetryRow("Refresh Rate", "${fmt("%.0f", lv.display.refreshHz)} Hz", Status.MEASURED)
+                    TelemetryRow("Display Resolution", "${lv.display.widthPx} × ${lv.display.heightPx}", Status.AVAILABLE, isNumeric = true)
+                    TelemetryRow("Display DPI", "${lv.display.densityDpi} DPI", Status.AVAILABLE, isNumeric = true)
+                    TelemetryRow("Refresh Rate", "${fmt("%.0f", lv.display.refreshHz)} Hz", Status.MEASURED, isNumeric = true)
                     val chipset = state.hardware?.cpu?.chipset
                     val chipsetDisplay = when {
                         chipset == null -> "Not available"
@@ -322,7 +322,7 @@ fun ScanDiagnosticsScreen(
                         status = if (chipset != null && chipsetDisplay != "Not available") Status.AVAILABLE else Status.NOT_AVAILABLE,
                         note = chipsetNote
                     )
-                    TelemetryRow("Available Memory", "${lv.ram.availMb} MB / ${lv.ram.totalMb} MB", Status.MEASURED)
+                    TelemetryRow("Available Memory", "${lv.ram.availMb} MB / ${lv.ram.totalMb} MB", Status.MEASURED, isNumeric = true)
                     val thermal = state.live?.thermal
                     val thermalStatusLabel = when (thermal?.status) {
                         0 -> "Normal"
@@ -350,7 +350,8 @@ fun ScanDiagnosticsScreen(
                             label = "Battery Temperature",
                             value = fmt("%.1f°C", batteryTemp),
                             status = Status.AVAILABLE,
-                            note = if (batteryTemp >= 42f) "Warm — avoid charging while playing" else null
+                            note = if (batteryTemp >= 42f) "Warm — avoid charging while playing" else null,
+                            isNumeric = true
                         )
                     }
                 }

@@ -30,8 +30,6 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.CyberMint
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.OutlineSubtle
-import com.example.ui.theme.SurfaceElevated
 
 @Composable
 fun PremiumSwitch(
@@ -78,18 +76,10 @@ fun PremiumSwitch(
         )
     }
     val thumbBrush = when {
-        !enabled && checked -> Brush.verticalGradient(
-            listOf(Color(0xFFB6BCC4), Color(0xFF8C949E))
-        )
-        !enabled && !checked -> Brush.verticalGradient(
-            listOf(Color(0xFFC7CDD4), Color(0xFF8B939D))
-        )
-        checked -> Brush.verticalGradient(
-            listOf(Color(0xFF0D1B23), Color(0xFF03080C))
-        )
-        else -> Brush.verticalGradient(
-            listOf(Color(0xFFFFFFFF), Color(0xFFE3E8EF))
-        )
+        !enabled && checked -> Brush.verticalGradient(listOf(Color(0xFFB6BCC4), Color(0xFF8C949E)))
+        !enabled && !checked -> Brush.verticalGradient(listOf(Color(0xFFC7CDD4), Color(0xFF8B939D)))
+        checked -> Brush.verticalGradient(listOf(Color(0xFF0D1B23), Color(0xFF03080C)))
+        else -> Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE3E8EF)))
     }
     val thumbEdgeColor = when {
         !enabled -> Color.Transparent
@@ -124,9 +114,7 @@ fun PremiumSwitch(
                             ambientColor = ElectricBlue.copy(alpha = 0.75f),
                             spotColor = ElectricCyan.copy(alpha = 0.85f)
                         )
-                    } else {
-                        Modifier
-                    }
+                    } else Modifier
                 )
                 .clip(CircleShape)
                 .background(trackBrush, CircleShape)
@@ -146,9 +134,7 @@ fun PremiumSwitch(
                                 ambientColor = Color.Black.copy(alpha = 0.6f),
                                 spotColor = Color.Black.copy(alpha = 0.75f)
                             )
-                        } else {
-                            Modifier
-                        }
+                        } else Modifier
                     )
                     .clip(CircleShape)
                     .background(thumbBrush, CircleShape)

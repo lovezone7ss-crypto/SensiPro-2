@@ -26,6 +26,30 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
+val NumericStyle = TextStyle(
+    fontFamily = FontFamily.Monospace,
+    fontWeight = FontWeight.SemiBold,
+    fontFeatureSettings = "tnum",
+    fontSize = 14.sp,
+    letterSpacing = 0.2.sp
+)
+
+val NumericLargeStyle = TextStyle(
+    fontFamily = FontFamily.Monospace,
+    fontWeight = FontWeight.Bold,
+    fontFeatureSettings = "tnum",
+    fontSize = 24.sp,
+    letterSpacing = 0.3.sp
+)
+
+val NumericSmallStyle = TextStyle(
+    fontFamily = FontFamily.Monospace,
+    fontWeight = FontWeight.Medium,
+    fontFeatureSettings = "tnum",
+    fontSize = 11.sp,
+    letterSpacing = 0.3.sp
+)
+
 val SensiProTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = SpaceGroteskFontFamily,

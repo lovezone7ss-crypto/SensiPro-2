@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,10 +17,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.automirrored.rounded.CompareArrows
@@ -55,6 +60,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -83,6 +92,8 @@ import com.example.ui.screens.SensitivityScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.WeaponsScreen
 import com.example.ui.theme.CyberMint
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.OutlineSubtle
 import com.example.ui.theme.PureBlack
 import com.example.ui.theme.SensiProTheme
@@ -337,16 +348,45 @@ fun SensiProApp(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = PureBlack,
+            containerColor = Color(0xFF060B12),
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (!useRail) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        HorizontalDivider(color = OutlineSubtle.copy(alpha = 0.75f))
+                    val navShape = RoundedCornerShape(28.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .shadow(
+                                elevation = 12.dp,
+                                shape = navShape,
+                                ambientColor = ElectricBlue.copy(alpha = 0.45f),
+                                spotColor = ElectricCyan.copy(alpha = 0.55f)
+                            )
+                            .clip(navShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF0A121B), Color(0xFF0D1A24))
+                                ),
+                                navShape
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        ElectricBlue.copy(alpha = 0.55f),
+                                        ElectricCyan.copy(alpha = 0.65f),
+                                        CyberMint.copy(alpha = 0.55f)
+                                    )
+                                ),
+                                shape = navShape
+                            )
+                    ) {
                         NavigationBar(
-                            containerColor = SurfaceGraphite,
-                            windowInsets = WindowInsets.navigationBars
+                            containerColor = Color.Transparent,
+                            windowInsets = WindowInsets(0, 0, 0, 0)
                         ) {
                             SensiTab.values().forEach { tab ->
                                 val selected = currentTab == tab
@@ -354,10 +394,22 @@ fun SensiProApp(
                                     selected = selected,
                                     onClick = { currentTab = tab },
                                     icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = stringResource(tab.labelRes)
-                                        )
+                                        Box(
+                                            modifier = if (selected) {
+                                                Modifier
+                                                    .size(32.dp)
+                                                    .clip(CircleShape)
+                                                    .border(1.dp, ElectricCyan.copy(alpha = 0.60f), CircleShape)
+                                            } else {
+                                                Modifier.size(32.dp)
+                                            },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = stringResource(tab.labelRes)
+                                            )
+                                        }
                                     },
                                     label = {
                                         Text(
@@ -369,9 +421,9 @@ fun SensiProApp(
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = CyberMint,
                                         selectedTextColor = CyberMint,
-                                        indicatorColor = CyberMint.copy(alpha = 0.16f),
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        indicatorColor = ElectricCyan.copy(alpha = 0.20f),
+                                        unselectedIconColor = Color(0xFF7A8797),
+                                        unselectedTextColor = Color(0xFF7A8797)
                                     ),
                                     modifier = Modifier.testTag(tab.testTag)
                                 )
