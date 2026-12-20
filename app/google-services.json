@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:364947368305:android:f0f50271eac21a921aaed0",
+        "android_client_info": {
+          "package_name": "com.aistudio.sensipro.kxmqzp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBh1R8E5QxA2ESYOJGbWR2o8Vi7cGBxONw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:364947368305:android:5d77bd523dccb5881aaed0",
         "android_client_info": {
           "package_name": "com.proshakib.sensipro"
