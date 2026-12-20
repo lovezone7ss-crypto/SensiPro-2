@@ -96,10 +96,8 @@ import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.SurfaceGraphite
 import com.example.ui.theme.SensiProTheme
-import com.google.firebase.auth.FirebaseUser
 import com.proshakib.sensipro.R
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 enum class SensiTab(
@@ -155,19 +153,6 @@ fun AppRoot() {
             authError = resolved.noticeMessage
         }
     }
-
-    LaunchedEffect(session) {
-        if (session is SensiSession.Google) {
-LaunchedEffect(session) {
-    if (session is SensiSession.Google) {
-        authManager.authStateFlow().collectLatest { fbUser ->
-            if (fbUser == null && session is SensiSession.Google) {
-                sessionManager.clearSession()
-                session = SensiSession.Unauthenticated
-            }
-        }
-    }
-}
 
     when (val current = session) {
         is SensiSession.Checking -> {
