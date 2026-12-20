@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import com.google.firebase.auth.FirebaseUser
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -161,7 +162,7 @@ fun AppRoot() {
     // Monitor external FirebaseAuth sign-out only while inside an active Google session
     LaunchedEffect(session) {
         if (session is SensiSession.Google) {
-            authManager.authStateFlow().collectLatest { fBuser: FirebaseUser?
+            authManager.authStateFlow().collectLatest <FirebaseUser?> { fBuser ->
                 if (fbUser == null && session is SensiSession.Google) {
                     sessionManager.clearSession()
                     session = SensiSession.Unauthenticated
