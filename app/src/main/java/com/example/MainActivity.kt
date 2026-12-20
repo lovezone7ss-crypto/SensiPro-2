@@ -1,6 +1,9 @@
 package com.example
 
+import android.app.Activity
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -78,7 +81,6 @@ import com.example.auth.AuthResult
 import com.example.auth.GoogleAuthManager
 import com.example.auth.SensiSession
 import com.example.auth.SessionManager
-import com.example.auth.findActivity
 import com.example.model.fmt
 import com.example.permissions.NotificationHelper
 import com.example.scanner.CalibrationStage
@@ -101,6 +103,19 @@ import com.proshakib.sensipro.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+/**
+ * Local copy of the Activity-from-Context resolver.
+ * Kept here so MainActivity never depends on a separate auth-package helper.
+ */
+private fun Context.findActivity(): Activity? {
+    var ctx: Context = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
+}
 
 enum class SensiTab(
     val labelRes: Int,
@@ -156,7 +171,6 @@ fun AppRoot() {
         }
     }
 
-    // Monitor external FirebaseAuth sign-out only while inside an active Google session
     LaunchedEffect(session) {
         if (session is SensiSession.Google) {
             authManager.authStateFlow().collectLatest { fbUser ->
