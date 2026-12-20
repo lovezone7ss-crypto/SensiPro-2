@@ -158,14 +158,16 @@ fun AppRoot() {
 
     LaunchedEffect(session) {
         if (session is SensiSession.Google) {
-            authManager.authStateFlow().collectLatest { fbUser: FirebaseUser? ->
-                if (fbUser == null && session is SensiSession.Google) {
-                    sessionManager.clearSession()
-                    session = SensiSession.Unauthenticated
-                }
+LaunchedEffect(session) {
+    if (session is SensiSession.Google) {
+        authManager.authStateFlow().collectLatest { fbUser ->
+            if (fbUser == null && session is SensiSession.Google) {
+                sessionManager.clearSession()
+                session = SensiSession.Unauthenticated
             }
         }
     }
+}
 
     when (val current = session) {
         is SensiSession.Checking -> {
