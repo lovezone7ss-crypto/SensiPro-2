@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import com.google.firebase.auth.FirebaseUser
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
