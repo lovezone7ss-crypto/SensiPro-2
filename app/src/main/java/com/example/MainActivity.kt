@@ -96,10 +96,12 @@ import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.SurfaceGraphite
 import com.example.ui.theme.SensiProTheme
+import com.example.viewmodel.SensiProViewModel
 import com.proshakib.sensipro.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import com.example.viewmodel.SensiProViewModel
+
 enum class SensiTab(
     val labelRes: Int,
     val selectedIcon: ImageVector,
@@ -151,6 +153,18 @@ fun AppRoot() {
         session = resolved.session
         if (!resolved.noticeMessage.isNullOrBlank()) {
             authError = resolved.noticeMessage
+        }
+    }
+
+    // Monitor external FirebaseAuth sign-out only while inside an active Google session
+    LaunchedEffect(session) {
+        if (session is SensiSession.Google) {
+            authManager.authStateFlow().collectLatest { fbUser ->
+                if (fbUser == null && session is SensiSession.Google) {
+                    sessionManager.clearSession()
+                    session = SensiSession.Unauthenticated
+                }
+            }
         }
     }
 
